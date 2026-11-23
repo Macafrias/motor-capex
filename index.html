@@ -786,7 +786,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 20/11/2026 16:09</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 23/11/2026 08:24</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -810,7 +810,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 20/11/2026 16:09</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 23/11/2026 08:24</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -977,18 +977,20 @@ html.presenting .tc-add{display:none}
     { k:'P27F', label:'PPTO 2027', grp:'Proy. futuros', src:'calc' },
     { k:'RACU', label:'Real acum.', grp:'Ejecución 2026', src:'calc' },
     { k:'A93',  label:'Aterrizaje 9+3', grp:'Ejecución 2026', src:'snap', strong:true },
+    { k:'A102', label:'Aterrizaje 10+2', grp:'Ejecución 2026', src:'snap' },
     { k:'V26',  label:'PPTO 26 vs Real 25', grp:'Variaciones', src:'var', num:'P26', den:'R25' },
     { k:'VAT',  label:'Aterrizaje vs PPTO 26', grp:'Variaciones', src:'var', num:'A93', den:'P26' },
     { k:'P27',  label:'Total', grp:'PPTO 2027', src:'calc', strong:true, hero:true },
-    { k:'V27',  label:'vs Aterrizaje', grp:'PPTO 2027', src:'var', num:'P27', den:'A93' }
+    { k:'V27',  label:'vs Aterrizaje', grp:'PPTO 2027', src:'var', num:'P27', den:'A93' },
+    { k:'V102', label:'vs 10+2', grp:'PPTO 2027', src:'var', num:'P27', den:'A102' }
   ];
 
   const VIEWS = {
     completo:  { label:'Completo', cols: COLS.filter(c => !c.extra).map(c=>c.k).filter(k => k !== 'A84' && k !== 'R25') },
     tipo:      { label:'Por tipo', cols:['P26O','A93O','P27O','VO','P26P','A93P','P27P','VP','P26F','P27F','P26','A93','P27','V27'], byType:true },
-    ejecutivo: { label:'Ejecutivo', cols:['P26','A93','RACU','P27','VAT','V27'] },
+    ejecutivo: { label:'Ejecutivo', cols:['P26','A93','A102','RACU','P27','VAT','V27'] },
     apertura:  { label:'Apertura 2027', cols:['A93O','P27O','VO','A93P','P27P','P27F','A93','P27','V27'] },
-    ppto26:    { label:'Cierre 2026', cols:['R25','P26O','P26P','P26F','P26','RACU','A93','V26','VAT'] }
+    ppto26:    { label:'Cierre 2026', cols:['R25','P26O','P26P','P26F','P26','RACU','A93','A102','V26','VAT'] }
   };
 
   /* ---------- Lectura del Excel ---------- */
@@ -1173,7 +1175,7 @@ html.presenting .tc-add{display:none}
       const F = aoa(fcByName), off = wb.Sheets[fcByName]['!ref'] ? XLSX.utils.decode_range(wb.Sheets[fcByName]['!ref']).s.c : 0;
       const iBY = XLSX.utils.decode_col('BY') - off;
       // 10+2: meses de FCTS en CA:CL (enero a diciembre, con octubre real); el aterrizaje es la suma de los 12
-      const i102 = Array.from({ length: 12 }, (_, m) => XLSX.utils.decode_col('CA') + m - off), use102 = ATERR === '102';
+      const i102 = Array.from({ length: 12 }, (_, m) => XLSX.utils.decode_col('CA') + m - off), use102 = false;
       const fh = F.slice(0, 40).findIndex(r => r && r.some(x => ['subledger', 'sl', 'codificacion sl'].includes(norm(x))));
       if (fh >= 0 && iBY >= 0) {
         const FH = F[fh].map(norm);
@@ -1182,14 +1184,14 @@ html.presenting .tc-add{display:none}
         fcB = {};
         for (let i = fh + 1; i < F.length; i++) {
           const r = F[i]; if (!r || r[iSl] == null || String(r[iSl]).trim() === '') continue;
-          const k = slKey(r[iSl]), v = use102 ? i102.reduce((a, j) => a + num(r[j]), 0) : num(r[iBY]), o = fcB[k] || (fcB[k] = { fc: 0, parts: [] });
-          o.fc += v; o.parts.push({ est: norm(iEs >= 0 ? r[iEs] : ''), tipo: norm(iTi >= 0 ? r[iTi] : ''), fc: v });
+          const k = slKey(r[iSl]), v = num(r[iBY]), v102 = i102.reduce((a, j) => a + num(r[j]), 0), o = fcB[k] || (fcB[k] = { fc: 0, f102: 0, parts: [] });
+          o.fc += v; o.f102 += v102; o.parts.push({ est: norm(iEs >= 0 ? r[iEs] : ''), tipo: norm(iTi >= 0 ? r[iTi] : ''), fc: v });
           // columna C = categoría general (p. ej. Crecimiento Brick) · columna D = particular (Farmacity, Simplicity…)
           const vC = r[2 - off], vD = r[3 - off];
           if (!o.sl) { o.sl = r[iSl]; o.part = vD != null && String(vD).trim() ? vD : iPt >= 0 ? r[iPt] : (fc26[k] || {}).part; o.gral = vC != null && String(vC).trim() ? vC : iGr >= 0 ? r[iGr] : (fc26[k] || {}).gral; o.nom = iNm >= 0 ? r[iNm] : (fc26[k] || {}).nom; o.tipo = iTi >= 0 ? r[iTi] : (fc26[k] || {}).tipo; o.estado = iEs >= 0 ? r[iEs] : (fc26[k] || {}).estado; }
         }
         fcLabel = fcByName; fcCol = use102 ? 'CA:CL' : 'BY'; fcCands = [];
-        if (use102){ const hdr = i102.map(j => String((F[fh] || [])[j] || '').trim()); fc102Hdr = hdr; }
+        fc102Hdr = i102.map(j => String((F[fh] || [])[j] || '').trim());
       }
     }
     // último mes con Real cargado
@@ -1219,6 +1221,9 @@ html.presenting .tc-add{display:none}
       // SL de PPTO27 que no están en FCTS: su 9+3 queda en 0 (como en la hoja), no se toma de otra fuente
       rows.forEach(r => { if (!fcB[slKey(r.sl)]) { r.fc26 = 0; r.fcSrc = 'fcts'; } });
     } else assign(fc26, 'fc26', '06');
+    // 10+2 (FCTS CA:CL) en paralelo al 9+3: no lo reemplaza
+    rows.forEach(r => { r.fc102 = fcB && fcB[slKey(r.sl)] ? fcB[slKey(r.sl)].f102 || 0 : 0; });
+    const has102 = !!fcB && Object.values(fcB).some(f => Math.abs(f.f102 || 0) >= 1);
     if (!fcLabel) rows.forEach(r => { r.fcSrc = 'ppto27'; });
     // Crecimiento: los SL con 9+3 en FCTS que no están en PPTO27 se suman igual (como en el cuadro del Excel),
     // agrupados por la categoría general (col. C) y particular (col. D) de FCTS
@@ -1226,7 +1231,7 @@ html.presenting .tc-add{display:none}
       if (!/^crecimiento/.test(norm(o.gral)) || !o.part) return;
       o.added = true;
       rows.push({ sl: o.sl, nom: o.nom || String(o.sl), jer: '', resp: '', gral: o.gral, part: o.part, tipo: o.tipo || (fc26[slKey(o.sl)] || {}).tipo || '', estado: o.estado || (fc26[slKey(o.sl)] || {}).estado || '', cid: '',
-        real: MES_L.map(() => 0), real26: 0, p26b: 0, fc26b: 0, oc: 0, p27m: MES_L.map(() => 0), p27: 0, p26: o.p26 || 0, fc26: o.fc26 || 0, fcSrc: fcB ? 'fcts' : '06', soloFcts: true });
+        real: MES_L.map(() => 0), real26: 0, p26b: 0, fc26b: 0, oc: 0, p27m: MES_L.map(() => 0), p27: 0, p26: o.p26 || 0, fc26: o.fc26 || 0, fc102: fcB && fcB[slKey(o.sl)] ? fcB[slKey(o.sl)].f102 || 0 : 0, fcSrc: fcB ? 'fcts' : '06', soloFcts: true });
     });
     /* 07_ON GOING: cantidades (horas) × precio unitario por SL */
     const og = {};
@@ -1331,8 +1336,8 @@ html.presenting .tc-add{display:none}
         const pRow = {}; rows.forEach(r => { const k = slKey(r.sl); if (!pRow[k]) pRow[k] = r; });
         const keys = new Set(Object.keys(c05).filter(k => Math.abs(c05[k].p26) >= 1 || Math.abs(c05[k].r25) >= 1).concat(Object.keys(fcM).filter(k => Math.abs(fcM[k].fc) >= 1)));
         sl26 = []; snap26 = {};
-        const add = (key, cls, v) => { const o = snap26[key] || (snap26[key] = { R25: 0, A84: null, P26: 0, P26O: 0, P26P: 0, P26F: 0, A93: 0, A93O: 0, A93P: 0 });
-          o.R25 += v.r25 / 1e6; o.P26 += v.p26 / 1e6; o.A93 += v.a93 / 1e6;
+        const add = (key, cls, v) => { const o = snap26[key] || (snap26[key] = { R25: 0, A84: null, P26: 0, P26O: 0, P26P: 0, P26F: 0, A93: 0, A93O: 0, A93P: 0, A102: 0 });
+          o.R25 += v.r25 / 1e6; o.P26 += v.p26 / 1e6; o.A93 += v.a93 / 1e6; o.A102 += (v.a102 || 0) / 1e6;
           o['P26' + cls] += v.p26 / 1e6; o[cls === 'O' ? 'A93O' : 'A93P'] += v.a93 / 1e6; };
         const isBaja = (k, nm) => /^baja\b/i.test(String(nm || '').trim()) || /^900[0-9]$/.test(k);
         sl26Bajas = [];
@@ -1347,7 +1352,7 @@ html.presenting .tc-add{display:none}
           let ln = null, src = null; for (const c of cands){ ln = lineOf(c.g, c.p); if (ln){ src = c.src; break; } }
           const t = norm(a ? a.cl : pr0 ? pr0.tipo : b.t), e = norm(a ? a.es : pr0 ? pr0.estado : '');
           const cls = /on ?going/.test(t) ? 'O' : estProy(e) === 'nuevo' ? 'F' : 'P';
-          const v = { k, sl: b.sl != null ? b.sl : (f.sl != null ? f.sl : (pr0 ? pr0.sl : k)), nom: b.nom || f.nom || (pr0 ? pr0.nom : ''), p26: b.p26 || 0, r25: b.r25 || 0, a93: f.fc || 0, cls, src, line: ln ? ln.label : null,
+          const v = { k, sl: b.sl != null ? b.sl : (f.sl != null ? f.sl : (pr0 ? pr0.sl : k)), nom: b.nom || f.nom || (pr0 ? pr0.nom : ''), p26: b.p26 || 0, r25: b.r25 || 0, a93: f.fc || 0, a102: f.f102 || 0, cls, src, line: ln ? ln.label : null,
             was: lineOf(b.g, b.p) ? lineOf(b.g, b.p).label : null,
             c03: a ? (a.e || '') + ' · ' + (a.f || '') + (crec(a.e) ? ' · formato ' + (a.fmt || 'vacío') : '') : in03[k] ? 'está pero sin criterio de exposición ni agrupación' : 'no está',
             c05: (b.g || '') + (b.p ? ' · ' + b.p : '') };
@@ -1362,7 +1367,7 @@ html.presenting .tc-add{display:none}
     let mzInside = null;
     for (const n of jerCands) { mzInside = jerFromAoA(aoa(n), n); if (mzInside) break; }
     const jerCol = c.jer >= 0 ? XLSX.utils.encode_col(c.jer + (wb.Sheets[pptoName]['!ref'] ? XLSX.utils.decode_range(wb.Sheets[pptoName]['!ref']).s.c : 0)) : null;
-    return { rows, p27Fix, sl26, snap26, sl26Src, sl26Out, sl26Bajas, fcOut, fcCol, fcCands: fcCands.map(c => ({ col: c.col, name: c.name, tot: c.tot, dif: c.dif })), p27Cell, r25Src, r25Out, verX, params, snap, cached, snapName, pptoName, jerCol, fcName: fcLabel, aterr: fcB && fcCol === 'CA:CL' ? '102' : '93', fc102Hdr, mzInside, og, ogName, pr, prName, lastReal, loadedAt: new Date().toISOString() };
+    return { rows, p27Fix, sl26, snap26, sl26Src, sl26Out, sl26Bajas, fcOut, fcCol, fcCands: fcCands.map(c => ({ col: c.col, name: c.name, tot: c.tot, dif: c.dif })), p27Cell, r25Src, r25Out, verX, params, snap, cached, snapName, pptoName, jerCol, fcName: fcLabel, aterr: '93', has102, fc102Hdr, mzInside, og, ogName, pr, prName, lastReal, loadedAt: new Date().toISOString() };
   }
 
   /* ---------- Cálculo ---------- */
@@ -1398,7 +1403,7 @@ html.presenting .tc-add{display:none}
       for (const n of keysOf(label)) { const v = SNAP[(opl ? 'opl|' : '') + n] || (opl ? null : SNAP[n]); if (v) return v; }
       return {};
     };
-    const SN = ['R25','P26O','P26P','P26F','P26','A84','A93O','A93P','A93'];
+    const SN = ['R25','P26O','P26P','P26F','P26','A84','A93O','A93P','A93','A102'];
     const out = []; const byId = {}; const snapWarn = [];
     const mkRow = (id, label, level, style, vals, extra = {}) => {
       const row = Object.assign({ id, label, level, style, v: vals }, extra);
@@ -2006,7 +2011,7 @@ const mesCorto = () => { const m = state.res ? state.res.lastReal : -1; return m
 
 /* tono pastel por concepto: real = azul · presupuesto = lila · aterrizaje/FCTS = naranja */
 const TONE = { R25: 'real', RACU: 'real', P26O: 'ppto', P26P: 'ppto', P26F: 'fut', P26: 'ppto', P27O: 'ppto', P27P: 'ppto', P27F: 'fut', P27: 'ppto',
-  A84: 'ater', A93O: 'ater', A93P: 'ater', A93: 'ater', VO: 'var', VO26: 'var', VP: 'var', V26: 'var', VAT: 'var', V27: 'var' };
+  A84: 'ater', A93O: 'ater', A93P: 'ater', A93: 'ater', A102: 'ater', V102: 'var', VO: 'var', VO26: 'var', VP: 'var', V26: 'var', VAT: 'var', V27: 'var' };
 const curMz = () => state.mz || (state.ds && state.ds.mzInside) || null;
 
 /* ============ filtro global por tipo de SL (on going / proyectos por estado) ============ */
@@ -2036,8 +2041,8 @@ function viewDs(full){
   rows.forEach(r => {
     const t = tipoOf(r, full), k = E.norm(r.part);
     [k, 'opl|' + k].forEach(key => {
-      const o = snap[key] || (snap[key] = { R25: 0, A84: null, P26: 0, P26O: 0, P26P: 0, P26F: 0, A93: 0, A93O: 0, A93P: 0 });
-      o.P26 += r.p26 / U; o.A93 += r.fc26 / U; o.R25 += (r.r25 || 0) / U;
+      const o = snap[key] || (snap[key] = { R25: 0, A84: null, P26: 0, P26O: 0, P26P: 0, P26F: 0, A93: 0, A93O: 0, A93P: 0, A102: 0 });
+      o.P26 += r.p26 / U; o.A93 += r.fc26 / U; o.A102 += (r.fc102 || 0) / U; o.R25 += (r.r25 || 0) / U;
       if (t === 'og'){ o.P26O += r.p26 / U; o.A93O += r.fc26 / U; }
       else if (t === 'sin'){ o.P26F += r.p26 / U; o.A93P += r.fc26 / U; }
       else { o.P26P += r.p26 / U; o.A93P += r.fc26 / U; }
@@ -2053,16 +2058,16 @@ const CATS = [['IT','IT'],['CB','Crecimiento Brick'],['ME','Mejoras Edilicias'],
 const SUMS = new Set(['SUB','TC','TCT','TOT']);
 /* cuadros generales preestablecidos: columnas, aperturas y filtros fijos (se exportan tal cual); "Personalizado" conserva todas las opciones */
 const GEN_PRESETS = [
-  { id: 'ejec26', label: 'Ejecución 2026', title: 'Ejecución 2026', cols: ['P26','RACU','A93','VAT'], open: 'all', hideZero: true,
+  { id: 'ejec26', label: 'Ejecución 2026', title: 'Ejecución 2026', cols: ['P26','RACU','A93','A102','VAT'], open: 'all', hideZero: true,
     sub: 'PPTO 2026, real acumulado y aterrizaje 9+3', real: true },
-  { id: 'ppto27', label: 'PPTO 2027 resumido', title: 'Presupuesto 2027 · resumen', cols: ['P26','A93O','P27O','VO','A93P','P27P','P27F','A93','P27','V27'], open: 'none', hideZero: true,
+  { id: 'ppto27', label: 'PPTO 2027 resumido', title: 'Presupuesto 2027 · resumen', cols: ['P26','A93O','P27O','VO','A93P','P27P','P27F','A93','A102','P27','V27'], open: 'none', hideZero: true,
     sub: 'On going, proyectos on going y proyectos futuros',
     relabel: { P26: ['PPTO 2026', 'Total'], A93O: ['On going', '9+3'], P27O: ['On going', 'PPTO 2027'], VO: ['On going', 'Variación'],
       A93P: ['Proyectos on going', '9+3'], P27P: ['Proyectos on going', 'PPTO 2027'], P27F: ['Proyectos futuros', 'PPTO 2027'],
-      A93: ['9+3', 'Aterrizaje 2026'], P27: ['PPTO 2027', 'Total'], V27: ['Variación', 'PPTO 2027 vs aterrizaje 2026'] },
-    gtone: { 'PPTO 2026': 'ppto', 'On going': 'ater', 'Proyectos on going': 'real', 'Proyectos futuros': 'fut', '9+3': 'ater', 'PPTO 2027': 'ppto', 'Variación': 'var' },
+      A93: ['9+3', 'Aterrizaje 2026'], A102: ['10+2', 'Aterrizaje 2026'], P27: ['PPTO 2027', 'Total'], V27: ['Variación', 'PPTO 2027 vs aterrizaje 2026'] },
+    gtone: { 'PPTO 2026': 'ppto', 'On going': 'ater', 'Proyectos on going': 'real', 'Proyectos futuros': 'fut', '9+3': 'ater', '10+2': 'ater', 'PPTO 2027': 'ppto', 'Variación': 'var' },
     strong: ['P27'] },
-  { id: 'ppto27a', label: 'PPTO 2027 abierto', title: 'Presupuesto 2027 · composición', cols: ['P26','A93O','P27O','VO','A93P','P27P','P27F','A93','P27','V27'], open: 'all', hideZero: true,
+  { id: 'ppto27a', label: 'PPTO 2027 abierto', title: 'Presupuesto 2027 · composición', cols: ['P26','A93O','P27O','VO','A93P','P27P','P27F','A93','A102','P27','V27'], open: 'all', hideZero: true,
     sub: 'On going, proyectos on going y proyectos futuros · con aperturas', relabelFrom: 'ppto27' }
 ];
 GEN_PRESETS.forEach(P => { if (P.relabelFrom){ const B = GEN_PRESETS.find(x => x.id === P.relabelFrom); ['relabel','gtone','strong'].forEach(k => { if (P[k] == null) P[k] = B[k]; }); } });
@@ -2072,7 +2077,7 @@ const General = {
   locked(page){ return !!presetOf(page); },
   colState(page, o){ const P = presetOf(page); return P ? { view: 'preset', cols: new Set(P.cols) } : o; },
   views: E.VIEWS,
-  colDefs(){ return E.COLS.map(c => ({ k: c.k, label: c.k === 'RACU' ? 'Real acum. ' + mesCorto() : c.label, grp: c.grp, src: c.src })); },
+  colDefs(){ return E.COLS.filter(c => !/^(A102|V102)$/.test(c.k) || has102()).map(c => ({ k: c.k, label: c.k === 'RACU' ? 'Real acum. ' + mesCorto() : c.k === 'A102' ? 'Aterrizaje ' + atrLbl() : c.k === 'V102' ? 'vs ' + atrLbl() : c.label, grp: c.grp, src: c.src })); },
   defaults(){ return { view: 'completo', cols: E.VIEWS.completo.cols.slice(), expand: Object.fromEntries(GROUPS.map(g => [g.id, true])), hideZero: true, cats: CATS.map(c => c[0]) }; },
   pages(){ return GEN_PRESETS.map(P => ({ key: 'general|' + P.id, label: P.label })).concat([{ key: 'general', label: 'Personalizado' }]); },
   presetOpts(P){
@@ -2083,6 +2088,8 @@ const General = {
     const P = presetOf(page);
     if (!P) return this.buildCore(page, o);
     const tm = this.buildCore(page, this.presetOpts(P));
+    if (P.relabel && P.relabel.A102) P.relabel.A102[0] = atrLbl();
+    if (P.gtone && P.relabel && P.relabel.A102) P.gtone[atrLbl()] = 'ater';
     if (P.relabel) tm.cols = tm.cols.map(c => P.relabel[c.k] ? Object.assign({}, c, { grp: P.relabel[c.k][0], label: P.relabel[c.k][1], gtone: (P.gtone || {})[P.relabel[c.k][0]] || null, hero: (P.strong || []).includes(c.k), strong: (P.strong || []).includes(c.k) || c.kind === 'var' && false }) : c);
     if (P.title) tm.title = P.title;
     if (P.sub) tm.sub = `En ${unitLbl()} · ${P.sub}` + (P.real ? ` · Real acumulado a ${mesTxt()}` : '');
@@ -2107,7 +2114,7 @@ const General = {
       const T = { P26O: ['On going','PPTO 2026'], A93O: ['On going','Aterrizaje 9+3'], P27O: ['On going','PPTO 2027'], VO: ['On going','vs 9+3'], VO26: ['On going','vs PPTO 26'],
         P26P: ['Proyectos on going','PPTO 2026'], A93P: ['Proyectos on going','Aterrizaje 9+3'], P27P: ['Proyectos on going','PPTO 2027'], VP: ['Proyectos on going','vs 9+3'],
         P26F: ['Proyectos futuros','PPTO 2026'], P27F: ['Proyectos futuros','PPTO 2027'],
-        P26: ['Total','PPTO 2026'], A93: ['Total','Aterrizaje 9+3'], P27: ['Total','PPTO 2027'], V27: ['Total','vs 9+3'] };
+        P26: ['Total','PPTO 2026'], A93: ['Total','Aterrizaje 9+3'], A102: ['Total','Aterrizaje ' + atrLbl()], P27: ['Total','PPTO 2027'], V27: ['Total','vs 9+3'], V102: ['Total','vs ' + atrLbl()] };
       defs = defs.map(c => T[c.k] ? Object.assign({}, c, { grp: T[c.k][0], label: T[c.k][1] }) : c);
     }
     const cols = defs.map(c => { const d = E.COLS.find(x => x.k === c.k); return { k: c.k, label: c.label, grp: c.grp, kind: d.src === 'var' ? 'var' : 'amt', hero: byType ? c.k === 'P27' : d.hero, strong: byType ? ['P27O','P27P','P27F','P27'].includes(c.k) : d.strong, tone: TONE[c.k], gtone: byType ? ({ 'On going': 'ater', 'Proyectos on going': 'real', 'Proyectos futuros': 'fut' })[c.grp] : null }; });
@@ -2168,9 +2175,9 @@ const IT_PARTS = ['IT - Hard', 'IT - Soft', 'ECOM'];
 const ItResp = {
   id: 'itresp', name: 'IT por responsable', blurb: 'Responsable · jerarquización · SL · más Dominio Digital en otras líneas',
   views: {
-    completo: { label: 'Completo', cols: ['TIPO','P26','RACU','A93','P27','DABS','V27'] },
-    tipo: { label: 'Por tipo 2027', cols: ['TIPO','A93','P27O','P27P','P27F','P27','V27'] },
-    corto: { label: 'Resumen', cols: ['A93','P27','DABS','V27'] }
+    completo: { label: 'Completo', cols: ['TIPO','P26','RACU','A93','A102','P27','DABS','V27'] },
+    tipo: { label: 'Por tipo 2027', cols: ['TIPO','A93','A102','P27O','P27P','P27F','P27','V27'] },
+    corto: { label: 'Resumen', cols: ['A93','A102','P27','DABS','V27'] }
   },
   colDefs(){
     return [
@@ -2178,6 +2185,7 @@ const ItResp = {
       { k: 'P26', label: 'PPTO 2026', grp: '2026', kind: 'amt', tone: 'ppto', gtone: 'ppto' },
       { k: 'RACU', label: 'Real acum.', grp: '2026', kind: 'amt', tone: 'real', gtone: 'ppto' },
       { k: 'A93', label: 'Aterrizaje 9+3', grp: '2026', kind: 'amt', tone: 'ater', strong: true, gtone: 'ppto' },
+      ...(has102() ? [{ k: 'A102', label: 'Aterrizaje ' + atrLbl(), grp: '2026', kind: 'amt', tone: 'ater', gtone: 'ppto' }] : []),
       { k: 'P27O', label: 'On going', grp: '2027', kind: 'amt', tone: 'ppto', gtone: 'ppto' },
       { k: 'P27P', label: 'Proy. on going', grp: '2027', kind: 'amt', tone: 'ppto', gtone: 'ppto' },
       { k: 'P27F', label: 'Proy. futuros', grp: '2027', kind: 'amt', tone: 'fut', gtone: 'ppto' },
@@ -2288,9 +2296,9 @@ const ItResp = {
 const ItRes = {
   id: 'itres', name: 'IT Resumen', blurb: 'PPTO 2026, 9+3 y PPTO 2027 por tipo · directo de PPTO27',
   views: {
-    completo: { label: 'Completo', cols: ['P26O','P26P','P26F','P26','A93O','P27O','VO','A93P','P27P','P27F','RACU','A93','P27'] },
-    tipo27: { label: 'Apertura 2027', cols: ['A93O','P27O','VO','A93P','P27P','P27F','A93','P27','V27'] },
-    corto: { label: 'Resumen', cols: ['P26','RACU','A93','P27','V27'] }
+    completo: { label: 'Completo', cols: ['P26O','P26P','P26F','P26','A93O','P27O','VO','A93P','P27P','P27F','RACU','A93','A102','P27'] },
+    tipo27: { label: 'Apertura 2027', cols: ['A93O','P27O','VO','A93P','P27P','P27F','A93','A102','P27','V27'] },
+    corto: { label: 'Resumen', cols: ['P26','RACU','A93','A102','P27','V27'] }
   },
   colDefs(){
     return [
@@ -2307,6 +2315,7 @@ const ItRes = {
       { k: 'P27F', label: 'PPTO 2027', grp: 'Proyectos futuros', kind: 'amt', tone: 'fut', gtone: 'fut' },
       { k: 'RACU', label: 'a la fecha', grp: 'Real acumulado', kind: 'amt', tone: 'real', gtone: 'real' },
       { k: 'A93', label: '9+3', grp: 'Aterrizaje 2026', kind: 'amt', tone: 'ater', strong: true, gtone: 'ater' },
+      ...(has102() ? [{ k: 'A102', label: atrLbl(), grp: 'Aterrizaje 2026', kind: 'amt', tone: 'ater', gtone: 'ater' }] : []),
       { k: 'P27', label: 'Total', grp: 'PPTO 2027', kind: 'amt', tone: 'ppto', hero: true, gtone: 'ppto' },
       { k: 'V27', label: 'vs 9+3', grp: 'PPTO 2027', kind: 'var', tone: 'var', gtone: 'ppto' }
     ];
@@ -2316,9 +2325,9 @@ const ItRes = {
   optsHtml(){ return `<p class="empty" style="font-size:11.5px;padding:0">Todo sale de la hoja PPTO27, filtrando Categoría gral = IT y por categoría particular. On going = TIPO DE SL "ON GOING"; proyectos on going = PROYECTOS en curso o finalizados; futuros = PROYECTOS sin aprobación. PPTO 2026 = col. PPTO 2026, 9+3 = col. FCTS 2026, real = REAL 2026, PPTO 2027 = col. PPTO 2027.</p>`; },
   cat(r){ const t = E.norm(r.tipo); if (t === 'on going') return 'O'; if (t !== 'proyectos') return null; return E.estProy(r.estado) === 'nuevo' ? 'F' : 'P'; },
   vals(L){
-    const U = 1e6, v = { P26O: 0, P26P: 0, P26F: 0, P26: 0, A93O: 0, A93P: 0, A93F: 0, A93: 0, P27O: 0, P27P: 0, P27F: 0, P27: 0, RACU: 0 };
+    const U = 1e6, v = { P26O: 0, P26P: 0, P26F: 0, P26: 0, A93O: 0, A93P: 0, A93F: 0, A93: 0, A102: 0, P27O: 0, P27P: 0, P27F: 0, P27: 0, RACU: 0 };
     L.forEach(r => { const c = this.cat(r), p26 = (r.p26b || 0) / U, fc = (r.fc26b || 0) / U, p27 = (r.p27 || 0) / U;
-      v.P26 += p26; v.A93 += fc; v.P27 += p27; v.RACU += (r.real26 || 0) / U;
+      v.P26 += p26; v.A93 += fc; v.A102 += (r.fc102 || 0) / U; v.P27 += p27; v.RACU += (r.real26 || 0) / U;
       if (c){ v['P26' + c] += p26; v['A93' + c] += fc; v['P27' + c] += p27; } });
     return v;
   },
@@ -4380,11 +4389,13 @@ const UNI_COLS = [
   { k: 'P26', label: 'PPTO 2026', grp: '2026', kind: 'amt', tone: 'ppto' },
   { k: 'REAL', label: 'Real acum. 2026', grp: '2026', kind: 'amt', tone: 'real' },
   { k: 'FC', label: 'Aterrizaje 9+3', grp: '2026', kind: 'amt', tone: 'ater', strong: true },
+  { k: 'F102', label: 'Aterrizaje 10+2', grp: '2026', kind: 'amt', tone: 'ater' },
   { k: 'P27', label: 'PPTO 2027', grp: '2027', kind: 'amt', tone: 'ppto', hero: true },
   { k: 'PCT', label: '% del PPTO 2027', grp: '2027', kind: 'share', tone: 'var' },
   { k: 'VENT', label: 'Ventana 2027', grp: '2027', kind: 'text', tone: 'aux' },
   { k: 'DABS', label: 'Δ $ vs 9+3', grp: 'Variaciones', kind: 'delta', tone: 'var' },
   { k: 'DPCT', label: 'Δ % vs 9+3', grp: 'Variaciones', kind: 'var', tone: 'var' },
+  { k: 'D102', label: 'Δ % vs 10+2', grp: 'Variaciones', kind: 'var', tone: 'var' },
   { k: 'D26', label: 'Δ % vs PPTO 26', grp: 'Variaciones', kind: 'var', tone: 'var' },
   { k: 'D25', label: 'Δ % 9+3 vs Real 25', grp: 'Variaciones', kind: 'var', tone: 'var' },
   { k: 'EJ', label: '% ejec. real / 9+3', grp: 'Variaciones', kind: 'ratio', tone: 'var' },
@@ -4395,18 +4406,18 @@ const UNI_COLS = [
   { k: 'SAL27', label: 'Saldo luego de PPTO 27', grp: 'Aprobación', kind: 'delta', tone: 'var' },
   { k: 'EXC', label: 'Exceso a aprobar', grp: 'Aprobación', kind: 'amt', tone: 'var' }
 ];
-const UNI_ORDER = ['TIPO','SL','RESP','FMT','R25','P26','REAL','FC','P27','PCT','VENT','DABS','DPCT','D26','D25','EJ','APR','CONS','SALDO','PEJ','SAL27','EXC'];
+const UNI_ORDER = ['TIPO','SL','RESP','FMT','R25','P26','REAL','FCR','FC','A93','F102','A102','P27','PCT','VENT','DABS','DPCT','D102','D26','D25','EJ','APR','CONS','SALDO','PEJ','SAL27','EXC'];
 // en el Cuadro General los montos vienen de la hoja del cuadro: solo se suman las columnas que no tiene
 const GEN_SKIP = new Set(['SL','R25','P26','REAL','FC','P27','DABS','DPCT','D26','D25','EJ','PCT']);
 function uniExtras(pg){
   if (!pg || pg.cuadro === Ctl || (pg.cuadro.locked && pg.cuadro.locked(pg.key))) return [];
   const own = new Set(pg.cuadro.colDefs(pg.key).map(c => c.k));
-  return UNI_COLS.filter(c => !own.has(c.k) && !((pg.cuadro === General || pg.cuadro === ItRes) && GEN_SKIP.has(c.k)) && !(pg.cuadro === Me && pg.key === 'me|ofi') && !(pg.cuadro === Oi && pg.key === 'oi|inf'));
+  return UNI_COLS.filter(c => !own.has(c.k) && !(/^(F102|D102)$/.test(c.k) && (!has102() || own.has('A102') || /^(cfarma|csimpli)/.test(pg.key))) && !((pg.cuadro === General || pg.cuadro === ItRes) && GEN_SKIP.has(c.k)) && !(pg.cuadro === Me && pg.key === 'me|ofi') && !(pg.cuadro === Oi && pg.key === 'oi|inf'));
 }
 function uniVals(sls){
-  const U = 1e6, prm = (state.ds && state.ds.pr) || {}, v = { R25: 0, P26: 0, REAL: 0, FC: 0, P27: 0, APR: 0, CONS: 0, SALDO: 0, FCR: 0, EXC: 0, n08: 0 };
+  const U = 1e6, prm = (state.ds && state.ds.pr) || {}, v = { R25: 0, P26: 0, REAL: 0, FC: 0, F102: 0, P27: 0, APR: 0, CONS: 0, SALDO: 0, FCR: 0, EXC: 0, n08: 0 };
   sls.forEach(r => {
-    v.R25 += (r.r25 || 0) / U; v.P26 += (r.p26 || 0) / U; v.REAL += (r.real26 || 0) / U; v.FC += (r.fc26 || 0) / U; v.P27 += (r.p27 || 0) / U;
+    v.R25 += (r.r25 || 0) / U; v.P26 += (r.p26 || 0) / U; v.REAL += (r.real26 || 0) / U; v.FC += (r.fc26 || 0) / U; v.F102 += (r.fc102 || 0) / U; v.P27 += (r.p27 || 0) / U;
     const p = prm[E.slKey(r.sl)];
     if (p){ v.n08++; v.APR += p.apr / U; v.CONS += p.cons / U; v.SALDO += p.saldo / U; v.FCR += p.fcr / U; v.EXC += Math.max(0, (p.cons + p.fcr) / U + r.p27 / U - p.apr / U); }
   });
@@ -4421,6 +4432,7 @@ function uniCell(c, v, sls, den){
     case 'VENT': { if (!one) return { t: '', cls: 'aux' }; const p = (state.ds.pr || {})[E.slKey(one.sl)]; return { t: p ? ItPr.ventana({ desde: p.desde, hasta: p.hasta }) : '', cls: 'aux' }; }
     case 'DABS': return fDelta(v.P27 - v.FC);
     case 'DPCT': return fVar(vr(v.P27, v.FC));
+    case 'D102': return fVar(vr(v.P27, v.F102));
     case 'D26': return fVar(vr(v.P27, v.P26));
     case 'D25': return fVar(vr(v.FC, v.R25));
     case 'EJ': return fRatio(v.REAL, v.FC);
@@ -4433,7 +4445,8 @@ function uniCell(c, v, sls, den){
 }
 function addUniCols(tm, pg){
   const ex = uniExtras(pg); if (!ex.length || !tm.cols) return;
-  const st = colOpts(pg), sel = ex.filter(c => st.cols && st.cols.has(c.k)); if (!sel.length) return;
+  const st = colOpts(pg), auto102 = st.view !== 'custom' && tm.cols.some(x => x.k === 'FC');
+  const sel = ex.filter(c => (st.cols && st.cols.has(c.k)) || (c.k === 'F102' && auto102)); if (!sel.length) return;
   const rows = tm.rows || [];
   const totRow = rows.slice().reverse().find(r => ['grand','total'].includes(r.style) && r.drill && r.drill.sls && r.drill.sls.length);
   const den = totRow ? uniVals(totRow.drill.sls).P27 : 0;
@@ -4444,7 +4457,7 @@ function addUniCols(tm, pg){
     if (at < 0){ const j = cols.findIndex(x => ord(x.k) > ord(c.k)); at = j >= 0 ? j : cols.length; }
     // no partir un grupo: si después vienen columnas propias del mismo grupo, va al final de ese grupo
     while (at > 0 && at < cols.length && ord(cols[at].k) < 0 && cols[at].grp && cols[at].grp === cols[at - 1].grp) at++;
-    const lbl = c.k === 'REAL' ? 'Real acum. ' + mesCorto() : c.label;
+    const lbl = c.k === 'REAL' ? 'Real acum. ' + mesCorto() : c.k === 'F102' ? ((tm.cols.find(x => x.k === 'FC') || {}).label || 'Aterrizaje 9+3').replace('9+3', atrLbl()) : c.k === 'D102' ? 'Δ % vs ' + atrLbl() : c.label;
     cols.splice(at, 0, Object.assign({}, c, { label: lbl, uni: true }));
   });
   tm.cols = cols;
@@ -4458,6 +4471,7 @@ function addUniCols(tm, pg){
 /* con el aterrizaje 10+2 elegido, las etiquetas "9+3" de los montos pasan a "10+2"
    (no en Crecimiento, que trae su 9+3 de su propio libro, ni en cantidades / horas, que salen de otras hojas) */
 const ATR_SKIP = new Set(['cfarma', 'csimpli']);
+const has102 = () => !!(state.ds && state.ds.has102);
 const atrOn = pg => state.aterr === '102' && state.ds && state.ds.aterr === '102' && !(pg && ATR_SKIP.has(pg.cuadro.id));
 // el FCTS mensual (CA:CL) se nombra según el último mes con real: octubre = 10+2, noviembre = 11+1…
 const atrLbl = () => { const m = state.ds && state.ds.lastReal >= 0 ? state.ds.lastReal + 1 : 10; return m + '+' + (12 - m); };
@@ -5025,7 +5039,7 @@ function renderColGrid(){
   const ex = uniExtras(pg);
   if (ex.length){
     html += `<div class="gl" style="margin-top:8px">Más columnas</div>`;
-    ex.forEach(d => { html += `<label class="tg" for="c_${d.k}"><input type="checkbox" id="c_${d.k}" data-k="${d.k}" ${o.cols.has(d.k) ? 'checked' : ''}>${esc(d.k === 'REAL' ? 'Real acum. ' + mesCorto() : d.label)}<span class="muted" style="font-size:10.5px;margin-left:4px">${esc(d.grp || '')}</span></label>`; });
+    ex.forEach(d => { html += `<label class="tg" for="c_${d.k}"><input type="checkbox" id="c_${d.k}" data-k="${d.k}" ${o.cols.has(d.k) ? 'checked' : ''}>${esc(d.k === 'REAL' ? 'Real acum. ' + mesCorto() : d.k === 'F102' ? 'Aterrizaje ' + atrLbl() : d.k === 'D102' ? 'Δ % vs ' + atrLbl() : d.label)}<span class="muted" style="font-size:10.5px;margin-left:4px">${esc(d.grp || '')}</span></label>`; });
   }
   $('#colgrid').innerHTML = html;
 }
@@ -5060,7 +5074,7 @@ function renderFiles(){
     <div class="fileline"><span class="tag">Presupuesto</span><b>${esc(state.dsName)}</b><span class="st ${state.dsSrc === 'file' ? 'live' : 'demo'}">${state.dsSrc === 'file' ? 'Cargado' : 'Ejemplo · datos ficticios'}</span></div>
     ${state.ds.fcCol ? `<div class="fileline"><span class="tag">Aterrizaje 9+3 por SL</span><b>${esc(state.ds.fcName || '06_FCTS26')} · columna ${esc(state.ds.fcCol)}</b><span class="st live">${(state.ds.fcCands || []).length > 1 ? 'Elegida entre ' + state.ds.fcCands.map(c => c.col).join(', ') + ': la que cruza con el 9+3 del cuadro' : 'Se usa en los cuadros particulares'}</span></div>` : ''}
     <div class="fileline"><span class="tag">2026 del Cuadro General</span><b>${state.ds.sl26 && state.src26 === 'sl' ? 'Por SL · ' + esc(state.ds.sl26Src) : 'Valores del cuadro del Excel · ' + esc(state.ds.snapName || 'Cuadro_Capex')}</b>
-      ${state.ds.fcName ? `<span class="seg mini src26" role="group" title="Aterrizaje 2026 que se usa en todos los cuadros: 9+3 = FCTS columna BY · ${atrLbl()} = FCTS columnas CA a CL (meses con real hasta ${mesTxt()})"><button type="button" data-aterr="93" aria-pressed="${state.aterr !== '102'}">9+3</button><button type="button" data-aterr="102" aria-pressed="${state.aterr === '102'}">${atrLbl()}</button></span>` : ''}
+      ${false ? `<span class="seg mini src26" role="group" title="Aterrizaje 2026 que se usa en todos los cuadros: 9+3 = FCTS columna BY · ${atrLbl()} = FCTS columnas CA a CL (meses con real hasta ${mesTxt()})"><button type="button" data-aterr="93" aria-pressed="${state.aterr !== '102'}">9+3</button><button type="button" data-aterr="102" aria-pressed="${state.aterr === '102'}">${atrLbl()}</button></span>` : ''}
       ${state.ds.sl26 ? `<span class="seg mini src26" role="group"><button type="button" data-src26="sl" aria-pressed="${state.src26 === 'sl'}">Por SL (03_SL)</button><button type="button" data-src26="excel" aria-pressed="${state.src26 !== 'sl'}">Cuadro del Excel</button></span>` : `<span class="st demo">Falta 03_SL o 05_Consolidado_REAL para armarlo por SL</span>`}</div>
     ${state.ds.jerCol ? `<div class="fileline"><span class="tag">Jerarquización</span><b>PPTO27 · columna ${esc(state.ds.jerCol)}</b><span class="st live">Se usa primero; la Matriz completa los vacíos</span></div>` : ''}
     <div class="fileline"><span class="tag">Matriz de Subledgers</span><b>${esc(state.mzName)}</b><span class="st ${state.mzSrc === 'live' || (!state.mz && curMz()) ? 'live' : 'demo'}"${curMz() ? '' : ' style="color:var(--bad)"'}>${state.mzSrc === 'live' ? 'Cargada · ' + state.mz.count + ' SL' : state.mz ? 'Ejemplo · ' + state.mz.count + ' SL' : curMz() ? 'Tomada del archivo de presupuesto · ' + curMz().count + ' SL' : 'Sin cargar: las jerarquías salen vacías'}</span></div>
@@ -5821,7 +5835,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="20/11/2026 16:09";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="23/11/2026 08:24";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
