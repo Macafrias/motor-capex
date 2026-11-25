@@ -781,12 +781,16 @@ html.presenting .tc-add{display:none}
   html.no-side:not(.no-rail) .stagewrap{margin-left:14px}
 }
 @media (max-width:1180px){.pane-tog{display:none}}
+
+.sh-ver{display:grid;gap:6px;margin:8px 0 0 22px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
+.sh-ver[hidden]{display:none}
+.sh-ver small{font-size:11px}
 </style>
 
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 23/11/2026 08:24</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 25/11/2026 12:26</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -810,7 +814,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 23/11/2026 08:24</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 25/11/2026 12:26</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -4151,7 +4155,7 @@ function kpiHtml(tm){
 /* en filas de total/subtotal no se muestra responsable */
 /* ============ versiones (solo análisis) ============ */
 const LSV = 'capex-motor-versiones', LSN = 'capex-motor-justif';
-let SAVED_VERS = ls.get(LSV) || [], NOTES = ls.get(LSN) || {}, VER_GONE = ls.get(LSV + '|borradas') || [];
+let SAVED_VERS = SHARE ? (SHARE.vers || []) : (ls.get(LSV) || []), NOTES = SHARE ? (SHARE.notesV || {}) : (ls.get(LSN) || {}), VER_GONE = SHARE ? [] : (ls.get(LSV + '|borradas') || []);
 /* versiones compartidas: un archivo "Aurea - versiones.json" en la carpeta conectada (OneDrive/SharePoint),
    así quien conecte la misma carpeta ve las mismas versiones y justificaciones */
 const VFILE = 'Aurea - versiones.json', VSH = { st: 'local', when: null, pend: false };
@@ -5767,18 +5771,29 @@ function renderShare(){
       <div>
         <div class="field" style="margin-top:0"><label for="shFecha">Actualizado al</label><input id="shFecha" type="text" maxlength="20" value="${esc(hoy())}"></div>
         <div class="field"><label for="shPara">Para (opcional, va en el nombre del archivo)</label><input id="shPara" type="text" maxlength="30" placeholder="Ej.: IT" value="${esc(state._sharePara || '')}"></div>
-        <ul class="share-info"><li>Lleva solo los datos de los cuadros elegidos: los demás no viajan en el archivo.</li><li>Sin controles, versiones ni justificaciones.</li><li>Pueden ver el detalle por SL, cambiar columnas y exportar a PowerPoint, PNG o Excel. Los números quedan fijos.</li><li>Arriba y en el pie de cada slide dice "Actualizado al" con la fecha.</li></ul>
+        <div class="field"><label class="tg"><input type="checkbox" id="shVer"${state._shareVer ? ' checked' : ''}>Incluir el comparativo con versiones</label>
+          <div id="shVerBox" class="sh-ver"${state._shareVer ? '' : ' hidden'}>${allVers().length ? allVers().map(v => `<label class="tg"><input type="checkbox" class="shv" value="${esc(v.id)}"${(state._shareVerSel || state.ver.sel || []).includes(v.id) ? ' checked' : ''}><span><b>${esc(v.name)}</b> <small class="muted">${v.date ? new Date(v.date).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : esc(v.where || '')}</small></span></label>`).join('') : '<span class="muted">No hay versiones guardadas.</span>'}
+            <label class="tg"><input type="checkbox" id="shVerNote"${state._shareVerNote ? ' checked' : ''}>Con justificaciones</label>
+            <span class="muted" style="font-size:11.5px">Hasta 3 versiones. Las columnas aparecen en las slides y en lo que exporten.</span></div></div>
+        <ul class="share-info"><li>Lleva solo los datos de los cuadros elegidos: los demás no viajan en el archivo.</li><li id="shVerInfo">${state._shareVer ? 'Con el comparativo de las versiones elegidas; sin controles.' : 'Sin controles, versiones ni justificaciones.'}</li><li>Pueden ver el detalle por SL, cambiar columnas y exportar a PowerPoint, PNG o Excel. Los números quedan fijos.</li><li>Arriba y en el pie de cada slide dice "Actualizado al" con la fecha.</li></ul>
         <button class="btn primary wide" type="button" id="shGo" style="width:100%">Descargar HTML</button>
       </div>
     </div>`;
   const sel = () => [...el.querySelectorAll('.share-list input:checked')].map(i => i.value);
   const warn = () => { $('#shWarn').textContent = sel().includes('general') ? 'El Cuadro General lleva todas las líneas del CAPEX: el archivo incluye todos los datos.' : ''; };
   el.querySelectorAll('.share-list input').forEach(i => i.onchange = warn); warn();
+  $('#shVer').onchange = e => { state._shareVer = e.target.checked; $('#shVerBox').hidden = !e.target.checked; $('#shVerInfo').textContent = e.target.checked ? 'Con el comparativo de las versiones elegidas; sin controles.' : 'Sin controles, versiones ni justificaciones.'; if (e.target.checked && !el.querySelector('.shv:checked') && el.querySelector('.shv')) el.querySelector('.shv').checked = true; };
+  el.querySelectorAll('.shv').forEach(i => i.onchange = () => { const on = [...el.querySelectorAll('.shv:checked')]; if (on.length > 3){ i.checked = false; toast('Hasta 3 versiones.'); } });
   $('#drClose').onclick = () => { el.hidden = true; };
-  $('#shGo').onclick = () => buildShare(sel(), $('#shFecha').value.trim() || hoy(), $('#shPara').value.trim());
+  $('#shGo').onclick = () => {
+    const vsel = $('#shVer').checked ? [...el.querySelectorAll('.shv:checked')].map(i => i.value) : [];
+    state._shareVerSel = vsel; state._shareVerNote = $('#shVerNote') ? $('#shVerNote').checked : false;
+    if ($('#shVer').checked && !vsel.length){ toast('Elegí al menos una versión o destildá el comparativo.'); return; }
+    buildShare(sel(), $('#shFecha').value.trim() || hoy(), $('#shPara').value.trim(), vsel, state._shareVerNote);
+  };
   el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
-async function buildShare(ids, fecha, para){
+async function buildShare(ids, fecha, para, verIds, verNote){
   if (!ids.length){ toast('Elegí al menos un cuadro.'); return; }
   if (!state.ds){ toast('Primero cargá el Excel.'); return; }
   state._shareSel = ids; state._sharePara = para;
@@ -5797,14 +5812,26 @@ async function buildShare(ids, fecha, para){
     const C = '<' + '!--';
     html = html.replace(new RegExp(C + 'UPD-->[\\s\\S]*?' + C + '/UPD-->'), '');
     persist(); const ui = JSON.parse(localStorage.getItem('capex-motor-v2') || 'null') || {};
-    ui.ver = { on: false, exp: false, note: false, sel: [] };
+    // versiones: solo las elegidas, recortadas a los SL de los cuadros que viajan (sin el detalle del resto del CAPEX)
+    let vers = [], notesV = {};
+    if (verIds && verIds.length){
+      const d0 = shareData(ids), keep = new Set(d0.ds.rows.map(r => E.slKey(r.sl))), gen = ids.includes('general');
+      vers = verIds.map(verById).filter(Boolean).map(v => {
+        const o = { id: v.id, name: v.name, short: v.short, src: 'saved', date: v.date || null, file: v.file || '' };
+        if (gen && v.vals) o.vals = v.vals;
+        if (v.sls) o.sls = Object.fromEntries(Object.entries(v.sls).filter(([k]) => keep.has(k)));
+        return o;
+      }).filter(v => v.vals || (v.sls && Object.keys(v.sls).length));
+      if (verNote) Object.entries(NOTES).forEach(([k, x]) => { const [vid, ...rest] = k.split('|'), r = rest.join('|'); if (vers.some(v => v.id === vid) && (gen || ids.includes(r.split('|')[0]))) notesV[k] = x; });
+    }
+    ui.ver = vers.length ? { on: true, exp: true, note: !!verNote, sel: vers.map(v => v.id) } : { on: false, exp: false, note: false, sel: [] };
     const inSel = k => ids.includes(String(k).split('|')[0]);
     ui.texts = Object.fromEntries(Object.entries(ui.texts || {}).filter(([k]) => inSel(k)));
     ui.opts = Object.fromEntries(Object.entries(ui.opts || {}).filter(([k]) => ids.includes(k)));
     ui.notes = Object.fromEntries(Object.entries(ui.notes || {}).filter(([k]) => inSel(k)));
     if (!ids.includes(ui.page && String(ui.page).split('|')[0])) ui.page = (CUADROS_ALL.find(c => c.id === ids[0]).pages(optsOf(CUADROS_ALL.find(c => c.id === ids[0])))[0] || {}).key;
     const d = shareData(ids);
-    const payload = { id: Date.now().toString(36), fecha, para, cuadros: ids, ds: d.ds, mz: d.mz, cf: ids.includes('cfarma') ? state.cf : null, cs: ids.includes('csimpli') ? state.cs : null, ui };
+    const payload = { id: Date.now().toString(36), fecha, para, cuadros: ids, ds: d.ds, mz: d.mz, cf: ids.includes('cfarma') ? state.cf : null, cs: ids.includes('csimpli') ? state.cs : null, vers, notesV, ui };
     const json = JSON.stringify(payload).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
     html = html.replace(MARK, () => json);
     const name = 'Áurea CAPEX' + (para ? ' - ' + para.replace(/[\\/:*?"<>|]/g, '') : '') + ' - ' + fecha.replace(/\//g, '-') + '.html';
@@ -5835,7 +5862,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="23/11/2026 08:24";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="25/11/2026 12:26";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
