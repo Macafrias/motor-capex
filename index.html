@@ -785,12 +785,13 @@ html.presenting .tc-add{display:none}
 .sh-ver{display:grid;gap:6px;margin:8px 0 0 22px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
 .sh-ver[hidden]{display:none}
 .sh-ver small{font-size:11px}
+.t102{display:flex;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:rgba(249,217,184,.14);border:1px solid rgba(249,217,184,.35)}
 </style>
 
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 25/11/2026 12:26</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 04/12/2026 11:25</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -814,7 +815,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 25/11/2026 12:26</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 04/12/2026 11:25</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -1965,7 +1966,7 @@ const state = {
   page: saved.page || 'general',
   unit: saved.unit || 'M', pctDec: +(saved.pctDec || 0), dec: saved.dec == null ? 2 : +saved.dec, kpis: saved.kpis !== false, sem: saved.sem !== false,
   texts: saved.texts || {}, notes: saved.notes || {}, opts: saved.opts || {}, drill: null, res: null, zoom: new Set(),
-  tipoSel: Array.isArray(saved.tipoSel) ? saved.tipoSel : null, tipoCol: !!saved.tipoCol, dsFull: null, _view: null, src26: saved.src26 === 'excel' ? 'excel' : 'sl',
+  tipoSel: Array.isArray(saved.tipoSel) ? saved.tipoSel : null, tipoCol: !!saved.tipoCol, dsFull: null, _view: null, src26: saved.src26 === 'excel' ? 'excel' : 'sl', hide102: saved.hide102 && typeof saved.hide102 === 'object' ? saved.hide102 : {},
   ver: Object.assign({ on: false, exp: false, note: false, sel: ['xl'] }, saved.ver || {}), _noVer: false,
   ppt: Object.assign({ title: '', sub: '', cover: true }, saved.ppt || {})
 };
@@ -1977,7 +1978,7 @@ function persist(){
     if (o.byPage){ const bp = {}; for (const p in o.byPage){ const x = Object.assign({}, o.byPage[p]); if (x.cols instanceof Set) x.cols = [...x.cols]; bp[p] = x; } o.byPage = bp; }
     opts[k] = o;
   }
-  ls.set(LS, { page: state.page, unit: state.unit, pctDec: state.pctDec, dec: state.dec, kpis: state.kpis, sem: state.sem, texts: state.texts, notes: state.notes, opts, tipoSel: state.tipoSel, tipoCol: state.tipoCol, ver: state.ver, ppt: state.ppt, src26: state.src26 });
+  ls.set(LS, { hide102: state.hide102, page: state.page, unit: state.unit, pctDec: state.pctDec, dec: state.dec, kpis: state.kpis, sem: state.sem, texts: state.texts, notes: state.notes, opts, tipoSel: state.tipoSel, tipoCol: state.tipoCol, ver: state.ver, ppt: state.ppt, src26: state.src26 });
 }
 
 /* ============ formato ============ */
@@ -4488,7 +4489,9 @@ function relabelAter(tm){
   fixCols(tm.cols); (tm.stack || []).forEach(p => fixCols(p.cols));
   (tm.rows || []).forEach(r => { r.label = atr(r.label); r.sub = atr(r.sub); });
 }
+const AT102 = /^(A102|V102|F102|D102)$/;
 function postTM(tm, pg, forExport){
+  if (tm && !tm._h102){ tm._h102 = true; if (pg && state.hide102[pg.key]){ const f = C => C && C.filter(c => !AT102.test(c.k)); tm.cols = f(tm.cols); (tm.stack || []).forEach(s => { s.cols = f(s.cols); }); } }
   if (tm && !tm._atr){ tm._atr = true; if (atrOn(pg)) relabelAter(tm); }
   if (tm && !tm._uni){ tm._uni = true; addUniCols(tm, pg); }
   if (tm && !tm._ver){ tm._ver = true; if (state.ver.on && (!(forExport || state._noVer) || state.ver.exp)) addVerCols(tm, pg); }
@@ -5033,7 +5036,8 @@ function renderViews(){
 }
 function renderColGrid(){
   const pg = currentPage(), o = colOpts(pg);
-  if (pg.cuadro.locked && pg.cuadro.locked(pg.key)){ $('#colgrid').innerHTML = `<div class="lockbox"><b>Cuadro preestablecido</b><span>Columnas, aperturas y filtros fijos: se ve y se exporta siempre igual.</span><button class="btn" type="button" data-act="unlock">Editar una copia en Personalizado</button></div>`; return; }
+  const t102 = has102() && !ATR_SKIP.has(pg.cuadro.id) ? `<label class="tg t102" for="c_show102"><input type="checkbox" id="c_show102" data-show102="1" ${state.hide102[pg.key] ? '' : 'checked'}>Mostrar aterrizaje ${atrLbl()} en esta slide</label>` : '';
+  if (pg.cuadro.locked && pg.cuadro.locked(pg.key)){ $('#colgrid').innerHTML = t102 + `<div class="lockbox"><b>Cuadro preestablecido</b><span>Columnas, aperturas y filtros fijos: se ve y se exporta siempre igual.</span><button class="btn" type="button" data-act="unlock">Editar una copia en Personalizado</button></div>`; return; }
   let html = '', last = undefined;
   pg.cuadro.colDefs(pg.key).forEach(d => {
     const g = d.grp || 'Identificación';
@@ -5045,13 +5049,18 @@ function renderColGrid(){
     html += `<div class="gl" style="margin-top:8px">Más columnas</div>`;
     ex.forEach(d => { html += `<label class="tg" for="c_${d.k}"><input type="checkbox" id="c_${d.k}" data-k="${d.k}" ${o.cols.has(d.k) ? 'checked' : ''}>${esc(d.k === 'REAL' ? 'Real acum. ' + mesCorto() : d.k === 'F102' ? 'Aterrizaje ' + atrLbl() : d.k === 'D102' ? 'Δ % vs ' + atrLbl() : d.label)}<span class="muted" style="font-size:10.5px;margin-left:4px">${esc(d.grp || '')}</span></label>`; });
   }
-  $('#colgrid').innerHTML = html;
+  $('#colgrid').innerHTML = t102 + html;
 }
 function renderCuadroOpts(){
   const pg0 = currentPage(), c = pg0.cuadro;
   if (c.locked && c.locked(pg0.key)){ $('#cuadroOpts').innerHTML = ''; return; }
   $('#cuadroOpts').innerHTML = c.optsHtml(optsOf(c));
 }
+document.addEventListener('change', e => {
+  if (!e.target.matches('[data-show102]')) return;
+  const k = currentPage().key; if (e.target.checked) delete state.hide102[k]; else state.hide102[k] = true;
+  persist(); renderSlide(); renderColGrid();
+});
 /* aterrizaje 2026: 9+3 (FCTS BY) o 10+2 (FCTS CA:CL). Cambia la fuente, así que se vuelve a leer el PPTO */
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-aterr]'); if (!b || b.dataset.aterr === state.aterr) return;
@@ -5862,7 +5871,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="25/11/2026 12:26";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="04/12/2026 11:25";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
