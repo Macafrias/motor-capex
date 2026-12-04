@@ -786,12 +786,17 @@ html.presenting .tc-add{display:none}
 .sh-ver[hidden]{display:none}
 .sh-ver small{font-size:11px}
 .t102{display:flex;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:rgba(249,217,184,.14);border:1px solid rgba(249,217,184,.35)}
+.sn-img{display:block;width:100%;height:auto;border-radius:6px;margin:0 0 8px;pointer-events:none;user-select:none}
+.sn-txt.opt:empty{min-height:0}
+.snote:not(.sel):not(:hover):not(:focus-within) .sn-txt.opt:empty{display:none}
+.sn-imgb svg{width:15px;height:15px}
+.sn-imgx{font-size:11px!important}
 </style>
 
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 04/12/2026 11:25</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 04/12/2026 12:25</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -815,7 +820,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 04/12/2026 11:25</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 04/12/2026 12:25</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -4709,10 +4714,13 @@ function noteHtml(n, i){
       <i class="sn-sep"></i>
       ${['s', 'm', 'l'].map(z => `<button type="button" class="sn-sz${(n.sz || 'm') === z ? ' on' : ''}" data-sz="${z}" title="Tamaño de letra">${{ s: 'A', m: 'A', l: 'A' }[z]}</button>`).join('')}
       <button type="button" class="sn-b" data-cmd="bold" title="Negrita (Ctrl+B)"><b>B</b></button>
+      <button type="button" class="sn-imgb" data-img="1" title="${n.img ? 'Cambiar imagen' : 'Agregar imagen (o pegala con Ctrl+V)'}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.8" cy="6.4" r="1.2"/><path d="M2.5 12l3.6-3.4 2.6 2.3 2.1-1.8 2.7 2.6"/></svg></button>
+      ${n.img ? '<button type="button" class="sn-imgx" data-imgx="1" title="Quitar imagen">✕</button>' : ''}
       <i class="sn-sep"></i>
       <button type="button" class="sn-del" title="Borrar comentario"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button>
     </div>
-    <div class="sn-txt" contenteditable="true" spellcheck="false" data-ph="Escribí tu comentario…">${n.html || ''}</div>
+    ${n.img ? `<img class="sn-img" src="${n.img}" alt="" draggable="false">` : ''}
+    <div class="sn-txt${n.img ? ' opt' : ''}" contenteditable="true" spellcheck="false" data-ph="${n.img ? 'Texto (opcional)…' : 'Escribí tu comentario…'}">${n.html || ''}</div>
     <i class="sn-rs" title="Arrastrar para cambiar el ancho"></i>
   </div>`;
 }
@@ -4729,6 +4737,32 @@ function noteAdd(){
   const el = $('#sNotes').lastElementChild; el.classList.add('sel', 'fresh');
   setTimeout(() => { const tx = el.querySelector('.sn-txt'); tx.focus(); }, 30);
 }
+/* imágenes en comentarios: se achican (máx. 1100 px de ancho) para que el comentario no pese de más */
+function noteImgFrom(file){
+  return new Promise((ok, ko) => {
+    const fr = new FileReader();
+    fr.onerror = () => ko(new Error('no pude leer la imagen'));
+    fr.onload = () => { const im = new Image(); im.onerror = () => ko(new Error('formato no soportado')); im.onload = () => {
+      const W = Math.min(1100, im.naturalWidth), H = Math.round(im.naturalHeight * W / im.naturalWidth), c = document.createElement('canvas');
+      c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
+      let url = c.toDataURL('image/png'); if (url.length > 350000) url = c.toDataURL('image/jpeg', 0.86);
+      ok({ url, ar: H / W });
+    }; im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+const clipImg = e => { const it = [...((e.clipboardData || {}).items || [])].find(x => x.kind === 'file' && /^image\//.test(x.type)); return it ? it.getAsFile() : null; };
+async function noteSetImg(n, file){
+  try{ const r = await noteImgFrom(file); n.img = r.url; n.ar = r.ar; if (n.w < 300) n.w = 380; noteSave(); renderNotes(); const el0 = $('#sNotes').children[(state.notes[state.page] || []).indexOf(n)]; if (el0) el0.classList.add('sel', 'fresh');
+    setTimeout(() => { const el = $('#sNotes').children[(state.notes[state.page] || []).indexOf(n)]; if (el){ n.h = el.offsetHeight; noteSave(); } }, 60);
+    if (r.url.length > 900000) toast('La imagen es pesada: conviene recortarla antes de pegarla.', 6000); }
+  catch(err){ toast('No pude agregar la imagen: ' + err.message); }
+}
+function noteAddImg(file){
+  if (!state.ds) return;
+  const L = notesOf(state.page), n = { x: 760, y: 150, w: 440, st: 'nota', sz: 'm', html: '' }; L.push(n);
+  noteSetImg(n, file);
+}
 function noteFrom(el){ const L = state.notes[state.page] || []; return L[+el.dataset.n]; }
 const slideScale = () => $('#slide').getBoundingClientRect().width / 1280 || 1;
 (() => {
@@ -4739,8 +4773,18 @@ const slideScale = () => $('#slide').getBoundingClientRect().width / 1280 || 1;
   });
   box.addEventListener('paste', e => {
     if (!e.target.closest('.sn-txt')) return;
-    e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
+    e.preventDefault();
+    const f = clipImg(e); if (f){ noteSetImg(noteFrom(e.target.closest('.snote')), f); return; }
+    document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
   });
+  // Ctrl+V de una imagen con la slide a la vista (sin estar escribiendo) crea un comentario con esa imagen
+  document.addEventListener('paste', e => {
+    const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    if (!state.ds || (typeof SHARE !== 'undefined' && SHARE)) return;
+    const f = clipImg(e); if (!f) return; e.preventDefault(); noteAddImg(f);
+  });
+  const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true; document.body.appendChild(pick);
+  let pickFor = null; pick.onchange = () => { const f = pick.files[0]; if (f && pickFor) noteSetImg(pickFor, f); pick.value = ''; };
   box.addEventListener('focusin', e => { const el = e.target.closest('.snote'); box.querySelectorAll('.snote.sel').forEach(x => x !== el && x.classList.remove('sel')); if (el) el.classList.add('sel'); });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.snote')) box.querySelectorAll('.snote.sel').forEach(x => x.classList.remove('sel')); }, true);
   box.addEventListener('mousedown', e => { if (e.target.closest('.sn-tools button')) e.preventDefault(); });
@@ -4750,6 +4794,8 @@ const slideScale = () => $('#slide').getBoundingClientRect().width / 1280 || 1;
     e.stopPropagation();
     if (b.dataset.st){ n.st = b.dataset.st; }
     else if (b.dataset.sz){ n.sz = b.dataset.sz; }
+    else if (b.dataset.img){ pickFor = n; pick.click(); return; }
+    else if (b.dataset.imgx){ delete n.img; delete n.ar; }
     else if (b.dataset.cmd){ el.querySelector('.sn-txt').focus(); document.execCommand(b.dataset.cmd); n.html = noteClean(el.querySelector('.sn-txt')); noteSave(); return; }
     else if (b.classList.contains('sn-del')){ const L = state.notes[state.page]; L.splice(+el.dataset.n, 1); if (!L.length) delete state.notes[state.page]; noteSave(); renderNotes(); return; }
     noteSave(); renderNotes();
@@ -4781,9 +4827,20 @@ function pptNotes(pptx, s, L){
   if (!L || !L.length) return;
   const k = 13.333 / 1280;
   L.forEach(n => {
-    if (!n.html || !n.html.replace(/<[^>]+>/g, '').trim()) return;
+    const hasTxt = n.html && n.html.replace(/<[^>]+>/g, '').trim();
+    if (!hasTxt && !n.img) return;
     const st = NOTE_ST[n.st] || NOTE_ST.nota, fs = (NOTE_SZ[n.sz] || 15) * 0.75;
     const x = n.x * k, y = n.y * k, w = n.w * k, h = Math.max(0.35, (n.h || 60) * k);
+    if (n.img){
+      // caja + imagen adentro + texto debajo (mismo armado que en pantalla)
+      const pl = (st.bar ? 20 : 16) * k, pr = 16 * k, pt = 12 * k, iw = w - pl - pr, ih = iw * (n.ar || 0.6);
+      s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.07, fill: { color: st.bg }, line: { color: st.line, width: 0.75 }, shadow: { type: 'outer', blur: 6, offset: 1.5, angle: 90, color: '2B3452', opacity: 0.12 } });
+      if (st.bar) s.addShape(pptx.ShapeType.rect, { x: x + 0.035, y: y + 0.09, w: 0.045, h: Math.max(0.1, h - 0.18), fill: { color: st.bar }, line: { color: st.bar, width: 0 } });
+      s.addImage({ data: n.img, x: x + pl, y: y + pt, w: iw, h: ih });
+      if (hasTxt){ const d2 = document.createElement('div'); d2.innerHTML = n.html; const R = []; const wk = (nd, b, it) => nd.childNodes.forEach(c => { if (c.nodeType === 3) R.push({ text: c.nodeValue, options: { bold: !!b, italic: !!it, color: st.fg } }); else if (c.tagName === 'BR'){ if (R.length) R[R.length - 1].options.breakLine = true; } else wk(c, b || c.tagName === 'B', it || c.tagName === 'I'); }); wk(d2, false, false);
+        s.addText(R, { x: x + pl, y: y + pt + ih + 6 * k, w: iw, h: Math.max(0.25, h - pt - ih - 12 * k), valign: 'top', margin: 0, fontFace: 'Calibri', fontSize: fs, color: st.fg, lineSpacingMultiple: 1.12 }); }
+      return;
+    }
     const runs = [], d = document.createElement('div'); d.innerHTML = n.html;
     let cur = null;
     const push = (text, b, it) => runs.push({ text, options: { bold: !!b, italic: !!it, color: st.fg, fontFace: b ? 'Calibri' : 'Calibri', fontSize: fs } });
@@ -5871,7 +5928,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="04/12/2026 11:25";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="04/12/2026 12:25";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
