@@ -791,12 +791,19 @@ html.presenting .tc-add{display:none}
 .snote:not(.sel):not(:hover):not(:focus-within) .sn-txt.opt:empty{display:none}
 .sn-imgb svg{width:15px;height:15px}
 .sn-imgx{font-size:11px!important}
+.obj-box{margin:10px 0 4px;padding:10px 10px 8px;border-radius:10px;border:1px solid rgba(185,166,227,.35);background:rgba(185,166,227,.08)}
+.obj-opts{display:grid;gap:7px;margin-top:8px}
+.obj-row{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:8px;font-size:12.5px}
+.obj-row select{width:100%}
+.obj-pct{display:inline-flex;align-items:center;gap:6px}
+.obj-pct input{width:70px}
+.obj-hint{font-size:11.5px;line-height:1.4}
 </style>
 
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 04/12/2026 12:25</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 07/12/2026 17:39</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -820,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 04/12/2026 12:25</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 07/12/2026 17:39</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -904,6 +911,15 @@ html.presenting .tc-add{display:none}
       <div id="verOpts">
         <label class="tg" for="verNote"><input type="checkbox" id="verNote">Columna de justificación</label>
         <label class="tg" for="verExp"><input type="checkbox" id="verExp">Incluir en las exportaciones</label>
+      </div>
+      <div class="obj-box">
+        <label class="tg" for="objOn"><input type="checkbox" id="objOn">Objetivo de recorte sobre una versión</label>
+        <div id="objOpts" class="obj-opts">
+          <div class="obj-row"><label for="objPct">Reducción</label><span class="obj-pct"><input id="objPct" type="number" min="0" max="100" step="1">%</span></div>
+          <div class="obj-row"><label for="objBase">Sobre</label><select id="objBase"></select></div>
+          <label class="tg" for="objExp"><input type="checkbox" id="objExp">Incluir en las exportaciones</label>
+          <span class="muted obj-hint">Agrega "Objetivo" (versión × (1 − %)) y "Falta recortar" (PPTO 2027 hoy − objetivo) en cada línea.</span>
+        </div>
       </div>
       <button class="btn wide-btn" type="button" id="verWhy" style="margin-top:6px">¿Qué se movió? · justificar cambios</button>
       <div class="field" style="margin-top:10px"><label for="verName">Guardar el estado actual como versión</label>
@@ -1971,7 +1987,7 @@ const state = {
   page: saved.page || 'general',
   unit: saved.unit || 'M', pctDec: +(saved.pctDec || 0), dec: saved.dec == null ? 2 : +saved.dec, kpis: saved.kpis !== false, sem: saved.sem !== false,
   texts: saved.texts || {}, notes: saved.notes || {}, opts: saved.opts || {}, drill: null, res: null, zoom: new Set(),
-  tipoSel: Array.isArray(saved.tipoSel) ? saved.tipoSel : null, tipoCol: !!saved.tipoCol, dsFull: null, _view: null, src26: saved.src26 === 'excel' ? 'excel' : 'sl', hide102: saved.hide102 && typeof saved.hide102 === 'object' ? saved.hide102 : {},
+  tipoSel: Array.isArray(saved.tipoSel) ? saved.tipoSel : null, tipoCol: !!saved.tipoCol, dsFull: null, _view: null, src26: saved.src26 === 'excel' ? 'excel' : 'sl', hide102: saved.hide102 && typeof saved.hide102 === 'object' ? saved.hide102 : {}, obj: Object.assign({ on: false, pct: 25, base: null, exp: true }, saved.obj || {}),
   ver: Object.assign({ on: false, exp: false, note: false, sel: ['xl'] }, saved.ver || {}), _noVer: false,
   ppt: Object.assign({ title: '', sub: '', cover: true }, saved.ppt || {})
 };
@@ -1983,7 +1999,7 @@ function persist(){
     if (o.byPage){ const bp = {}; for (const p in o.byPage){ const x = Object.assign({}, o.byPage[p]); if (x.cols instanceof Set) x.cols = [...x.cols]; bp[p] = x; } o.byPage = bp; }
     opts[k] = o;
   }
-  ls.set(LS, { hide102: state.hide102, page: state.page, unit: state.unit, pctDec: state.pctDec, dec: state.dec, kpis: state.kpis, sem: state.sem, texts: state.texts, notes: state.notes, opts, tipoSel: state.tipoSel, tipoCol: state.tipoCol, ver: state.ver, ppt: state.ppt, src26: state.src26 });
+  ls.set(LS, { hide102: state.hide102, obj: state.obj, page: state.page, unit: state.unit, pctDec: state.pctDec, dec: state.dec, kpis: state.kpis, sem: state.sem, texts: state.texts, notes: state.notes, opts, tipoSel: state.tipoSel, tipoCol: state.tipoCol, ver: state.ver, ppt: state.ppt, src26: state.src26 });
 }
 
 /* ============ formato ============ */
@@ -4346,7 +4362,48 @@ function copyExcelVersion(){
   ls.set(LSV, SAVED_VERS); toast('Copia guardada: queda aunque cambie la columna AX.'); renderVer(); writeSharedVers(true);
 }
 let VER_DEL = null;
+function renderVerObj(){ try{ renderObj(); }catch(e){} }
+/* objetivo de recorte: X % menos sobre una versión (p. ej. −25 % sobre "Reunión 11.11"), línea por línea */
+function objBase(){ const vs = allVers(); return verById(state.obj.base) || vs[0] || null; }
+function addObjCols(tm, pg){
+  const v = objBase(); if (!v || !tm.cols || !tm.rows || (pg && pg.cuadro === Ctl)) return;
+  const pct = Math.max(0, Math.min(100, +state.obj.pct || 0)), f = 1 - pct / 100, nm = v.short || v.name;
+  const has = tm.rows.some(r => r.cells && !r.spacer && verValue(v, r) != null);
+  if (!has){ tm.note = (tm.note ? tm.note + ' ' : '') + 'El objetivo usa "' + v.name + '", que no tiene detalle para esta slide.'; return; }
+  const grp = 'Objetivo · −' + pct + '% s/ ' + nm;
+  tm.cols = tm.cols.concat([
+    { k: 'OBJ', label: 'Objetivo', grp, kind: 'amt', tone: 'ppto', strong: true },
+    { k: 'OBJF', label: 'Falta recortar', grp, kind: 'delta', tone: 'var' }
+  ]);
+  let tot = null, totT = null;
+  tm.rows.forEach(r => {
+    if (!r.cells || r.spacer) return;
+    const b = verValue(v, r), cur = curValue(r);
+    if (b == null || r.style === 'blockhead'){ r.cells.OBJ = { t: '', cls: '' }; r.cells.OBJF = { t: '', cls: '' }; return; }
+    const o = b * f; r.cells.OBJ = fAmt(o);
+    if (cur == null) r.cells.OBJF = { t: '', cls: '' };
+    else { const d = cur - o; r.cells.OBJF = Math.abs(d) < 0.005 ? { t: '✓', cls: 'na' } : d > 0 ? Object.assign(fAmt(d), { cls: 'vn' }) : { t: '✓ ' + fAmt(-d).t + ' abajo', cls: 'vp' }; }
+    if (/total capex c\/ ?tfm/i.test(r.label || '')) totT = { r, o, cur, b }; else if (r.style === 'total') tot = { r, o, cur, b };
+  });
+  const T = totT || tot;
+  if (T){
+    tm.kpis = (tm.kpis || []).concat([{ k: 'Objetivo −' + pct + '% s/ ' + nm, tone: 'ppto', plain: true, v: '$' + fAmt(T.o).t + unitShort(), d: T.cur != null ? (T.cur - T.o > 0.005 ? 'falta recortar $' + fAmt(T.cur - T.o).t + unitShort() : 'objetivo alcanzado') : '' }]).slice(-3);
+  }
+  tm.note = (tm.note ? tm.note + ' ' : '') + 'Objetivo = "' + v.name + '" × ' + nf(0).format(f * 100) + '%; falta recortar = PPTO 2027 hoy − objetivo.';
+}
+function renderObj(){
+  const vs = allVers(), b = objBase();
+  $('#objOn').checked = !!state.obj.on; $('#objOpts').style.display = state.obj.on ? '' : 'none';
+  $('#objPct').value = state.obj.pct; $('#objExp').checked = state.obj.exp !== false;
+  $('#objBase').innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.id)}"${b && b.id === v.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : '<option value="">(no hay versiones)</option>';
+}
+$('#objOn').onchange = e => { state.obj.on = e.target.checked; if (state.obj.on && !state.obj.base && objBase()) state.obj.base = objBase().id; persist(); renderObj(); renderSlide(); };
+$('#objPct').oninput = e => { const v = +e.target.value; if (!isFinite(v)) return; state.obj.pct = Math.max(0, Math.min(100, v)); persist(); renderSlide(); };
+$('#objBase').onchange = e => { state.obj.base = e.target.value; persist(); renderSlide(); };
+$('#objExp').onchange = e => { state.obj.exp = e.target.checked; persist(); };
+
 function renderVer(){
+  renderVerObj();
   const vs = allVers(), sel = new Set(state.ver.sel || []);
   $('#verOn').checked = !!state.ver.on; $('#verNote').checked = !!state.ver.note; $('#verExp').checked = !!state.ver.exp;
   $('#verOpts').style.display = state.ver.on ? '' : 'none';
@@ -4500,6 +4557,7 @@ function postTM(tm, pg, forExport){
   if (tm && !tm._atr){ tm._atr = true; if (atrOn(pg)) relabelAter(tm); }
   if (tm && !tm._uni){ tm._uni = true; addUniCols(tm, pg); }
   if (tm && !tm._ver){ tm._ver = true; if (state.ver.on && (!(forExport || state._noVer) || state.ver.exp)) addVerCols(tm, pg); }
+  if (tm && !tm._obj){ tm._obj = true; if (state.obj.on && (!forExport || state.obj.exp)) addObjCols(tm, pg); }
   if (tm && !tm._tipo){
     tm._tipo = true;
     const fl = tipoLabel(); if (fl && tm.sub) tm.sub += ' · ' + fl;
@@ -5928,7 +5986,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="04/12/2026 12:25";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="07/12/2026 17:39";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
