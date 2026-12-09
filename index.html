@@ -803,7 +803,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 14:28</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 16:17</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 14:28</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 16:17</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -4257,15 +4257,15 @@ function mkFoco(F){
       closeBlk();
       const t = sumOf(body);
       rows.push({ spacer: true }, { label: 'Total ' + F.name, style: 'grand', cells: cellsOf(t), drill: { title: F.name, sls: body.flatMap(x => x.sls) } });
-      const p = state.ds.params || {}, d1 = fVar(t.V27), gen = state.res.rows.find(r => r.id === 'TCT');
+      const p = state.ds.params || {}, d1 = fVar(t.V27), gen = SHARE && !SHARE.cuadros.includes('general') ? null : state.res.rows.find(r => r.id === 'TCT');
       return {
         eyebrow: `Presupuesto CAPEX ${p.anioPpto || 2027} · ${F.tag || 'Foco ' + F.short}`, title: F.name + ' · Resumen',
         sub: `En ${unitLbl()} · Real acumulado a ${mesTxt()} · Aterrizaje 2026 9+3`,
         note: F.note, labelHead: 'Concepto', cols, rows,
         kpis: [
           { k: `PPTO ${p.anioPpto || 2027} · ${F.short}`, v: '$' + fAmt(t.P27).t + unitShort(), d: (d1.t || '') + ' vs aterrizaje', up: d1.up, hero: true, tone: 'ppto' },
-          { k: 'Peso en el CAPEX c/ TFM', tone: 'ater', plain: true, v: gen && gen.v.P27 ? nf(1).format(t.P27 / gen.v.P27 * 100) + '%' : '–', d: 'del PPTO 2027 total' }
-        ]
+          gen ? { k: 'Peso en el CAPEX c/ TFM', tone: 'ater', plain: true, v: gen.v.P27 ? nf(1).format(t.P27 / gen.v.P27 * 100) + '%' : '–', d: 'del PPTO 2027 total' } : null
+        ].filter(Boolean)
       };
     },
     checks(page, o){
@@ -4629,7 +4629,7 @@ function addObjCols(tm, pg){
     { k: 'OBJ', label: 'Objetivo', grp, kind: 'amt', tone: 'ppto', strong: true },
     { k: 'OBJF', label: 'Falta recortar', grp, kind: 'delta', tone: 'var' }
   ]);
-  let tot = null, totT = null;
+  let tot = null, totT = null, grand = null;
   tm.rows.forEach(r => {
     if (!r.cells || r.spacer) return;
     const b = verValue(v, r), cur = curValue(r);
@@ -4637,9 +4637,9 @@ function addObjCols(tm, pg){
     const o = b * f; r.cells.OBJ = fAmt(o);
     if (cur == null) r.cells.OBJF = { t: '', cls: '' };
     else { const d = cur - o; r.cells.OBJF = Math.abs(d) < 0.005 ? { t: '✓', cls: 'na' } : d > 0 ? Object.assign(fAmt(d), { cls: 'vn' }) : { t: '+' + fAmt(-d).t, cls: 'vp' }; }
-    if (/total capex c\/ ?tfm/i.test(r.label || '')) totT = { r, o, cur, b }; else if (r.style === 'total') tot = { r, o, cur, b };
+    if (/total capex c\/ ?tfm/i.test(r.label || '')) totT = { r, o, cur, b }; else if (r.style === 'total') tot = { r, o, cur, b }; else if (r.style === 'grand') grand = { r, o, cur, b };
   });
-  const T = totT || tot;
+  const T = totT || tot || (pg && pg.cuadro.foco ? grand : null);
   if (T){
     tm.kpis = (tm.kpis || []).concat([{ k: 'Objetivo −' + pct + '% s/ ' + nm, tone: 'ppto', plain: true, v: '$' + fAmt(T.o).t + unitShort(), d: T.cur != null ? (T.cur - T.o > 0.005 ? 'falta recortar $' + fAmt(T.cur - T.o).t + unitShort() : 'objetivo alcanzado') : '' }]).slice(-3);
   }
@@ -6154,6 +6154,8 @@ function renderShare(){
           <div id="shVerBox" class="sh-ver"${state._shareVer ? '' : ' hidden'}>${allVers().length ? allVers().map(v => `<label class="tg"><input type="checkbox" class="shv" value="${esc(v.id)}"${(state._shareVerSel || state.ver.sel || []).includes(v.id) ? ' checked' : ''}><span><b>${esc(v.name)}</b> <small class="muted">${v.date ? new Date(v.date).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : esc(v.where || '')}</small></span></label>`).join('') : '<span class="muted">No hay versiones guardadas.</span>'}
             <label class="tg"><input type="checkbox" id="shVerNote"${state._shareVerNote ? ' checked' : ''}>Con justificaciones</label>
             <span class="muted" style="font-size:11.5px">Hasta 3 versiones. Las columnas aparecen en las slides y en lo que exporten.</span></div></div>
+        ${objBase() ? `<div class="field"><label class="tg"><input type="checkbox" id="shObj"${(state._shareObj != null ? state._shareObj : state.obj.on) ? ' checked' : ''}>Incluir el objetivo de recorte <b>−${esc(String(state.obj.pct))}% s/ «${esc(objBase().name)}»</b></label>
+          <span class="muted" style="font-size:11.5px">Suma las columnas Objetivo y Falta recortar (y la versión base) en las slides y en lo que exporten.</span></div>` : ''}
         <ul class="share-info"><li>Lleva solo los datos de los cuadros elegidos: los demás no viajan en el archivo.</li><li id="shVerInfo">${state._shareVer ? 'Con el comparativo de las versiones elegidas; sin controles.' : 'Sin controles, versiones ni justificaciones.'}</li><li>Pueden ver el detalle por SL, cambiar columnas y exportar a PowerPoint, PNG o Excel. Los números quedan fijos.</li><li>Arriba y en el pie de cada slide dice "Actualizado al" con la fecha.</li></ul>
         <button class="btn primary wide" type="button" id="shGo" style="width:100%">Descargar HTML</button>
       </div>
@@ -6168,11 +6170,12 @@ function renderShare(){
     const vsel = $('#shVer').checked ? [...el.querySelectorAll('.shv:checked')].map(i => i.value) : [];
     state._shareVerSel = vsel; state._shareVerNote = $('#shVerNote') ? $('#shVerNote').checked : false;
     if ($('#shVer').checked && !vsel.length){ toast('Elegí al menos una versión o destildá el comparativo.'); return; }
-    buildShare(sel(), $('#shFecha').value.trim() || hoy(), $('#shPara').value.trim(), vsel, state._shareVerNote);
+    state._shareObj = $('#shObj') ? $('#shObj').checked : false;
+    buildShare(sel(), $('#shFecha').value.trim() || hoy(), $('#shPara').value.trim(), vsel, state._shareVerNote, state._shareObj);
   };
   el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
-async function buildShare(ids, fecha, para, verIds, verNote){
+async function buildShare(ids, fecha, para, verIds, verNote, withObj){
   if (!ids.length){ toast('Elegí al menos un cuadro.'); return; }
   if (!state.ds){ toast('Primero cargá el Excel.'); return; }
   state._shareSel = ids; state._sharePara = para;
@@ -6193,17 +6196,24 @@ async function buildShare(ids, fecha, para, verIds, verNote){
     persist(); const ui = JSON.parse(localStorage.getItem('capex-motor-v2') || 'null') || {};
     // versiones: solo las elegidas, recortadas a los SL de los cuadros que viajan (sin el detalle del resto del CAPEX)
     let vers = [], notesV = {};
-    if (verIds && verIds.length){
+    verIds = verIds || [];
+    const ob = withObj ? objBase() : null, sendIds = [...new Set(verIds.concat(ob ? [ob.id] : []))];
+    if (sendIds.length){
       const d0 = shareData(ids), keep = new Set(d0.ds.rows.map(r => E.slKey(r.sl))), gen = ids.includes('general');
-      vers = verIds.map(verById).filter(Boolean).map(v => {
+      // totales por línea: solo los de las líneas que viajan (o todos si va el Cuadro General)
+      const scope = ids.flatMap(id => SHARE_SCOPE[id] || []), lineOk = k => scope.some(p => k === p || k.startsWith(p + '|'));
+      vers = sendIds.map(verById).filter(Boolean).map(v => {
         const o = { id: v.id, name: v.name, short: v.short, src: 'saved', date: v.date || null, file: v.file || '' };
-        if (gen && v.vals) o.vals = v.vals;
+        if (v.vals){ const vv = gen ? v.vals : Object.fromEntries(Object.entries(v.vals).filter(([k]) => lineOk(k))); if (Object.keys(vv).length) o.vals = vv; }
         if (v.sls) o.sls = Object.fromEntries(Object.entries(v.sls).filter(([k]) => keep.has(k)));
         return o;
       }).filter(v => v.vals || (v.sls && Object.keys(v.sls).length));
-      if (verNote) Object.entries(NOTES).forEach(([k, x]) => { const [vid, ...rest] = k.split('|'), r = rest.join('|'); if (vers.some(v => v.id === vid) && (gen || ids.includes(r.split('|')[0]))) notesV[k] = x; });
+      if (verNote) Object.entries(NOTES).forEach(([k, x]) => { const [vid, ...rest] = k.split('|'), r = rest.join('|'); if (verIds.includes(vid) && (gen || ids.includes(r.split('|')[0]))) notesV[k] = x; });
     }
-    ui.ver = vers.length ? { on: true, exp: true, note: !!verNote, sel: vers.map(v => v.id) } : { on: false, exp: false, note: false, sel: [] };
+    const vsel = vers.map(v => v.id).filter(id => verIds.includes(id));
+    ui.ver = vsel.length ? { on: true, exp: true, note: !!verNote, sel: vsel } : { on: false, exp: false, note: false, sel: [] };
+    ui.obj = ob && vers.some(v => v.id === ob.id) ? { on: true, pct: state.obj.pct, base: ob.id, exp: true } : { on: false, pct: state.obj.pct, base: null, exp: true };
+    if (withObj && !ui.obj.on) toast('La versión del objetivo no tiene detalle para estos cuadros: el archivo va sin objetivo.', 7000);
     const inSel = k => ids.includes(String(k).split('|')[0]);
     ui.texts = Object.fromEntries(Object.entries(ui.texts || {}).filter(([k]) => inSel(k)));
     ui.opts = Object.fromEntries(Object.entries(ui.opts || {}).filter(([k]) => ids.includes(k)));
@@ -6241,7 +6251,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="09/12/2026 14:28";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="09/12/2026 16:17";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
