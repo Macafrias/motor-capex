@@ -803,7 +803,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 09:38</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 12:16</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 09:38</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 12:16</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -2924,9 +2924,9 @@ const Me = {
     const tot = items.reduce((a, x) => { ['P27','T1','T2','T3','T4'].forEach(k => a[k] += x[k]); return a; }, { P27: 0, T1: 0, T2: 0, T3: 0, T4: 0 });
     return { row, pr, items, tot };
   },
-  build(page, o){
+  build(page, o, F){
     const st = this.colState(page, o);
-    return this.kind(page) === 'ofi' ? this.buildOfi(page, o, st) : this.buildComp(page, o, st);
+    return this.kind(page) === 'ofi' ? this.buildOfi(page, o, st) : this.buildComp(page, o, st, F);
   },
   buildOfi(page, o, st){
     const D = this.ofi(o), cols = this.colDefs(page).filter(c => st.cols.has(c.k)), pct = v => D.tot.P27 ? { t: nf(state.pctDec).format(v / D.tot.P27 * 100) + '%', cls: Math.abs(v) < 0.005 ? 'na' : '' } : { t: '–', cls: 'na' };
@@ -2978,8 +2978,9 @@ const Me = {
     const huerf = uni.filter(r => !used.has(r));
     return { lines, huerf, sum, uni };
   },
-  buildComp(page, o, st){
+  buildComp(page, o, st, F){
     const C = this.calc(), cols = this.colDefs('me').filter(c => st.cols.has(c.k));
+    if (F) return this.buildFoco(C, cols, F);
     const cellsOf = (v, fmt, slTxt) => {
       const cells = {};
       cols.forEach(c => {
@@ -3022,6 +3023,42 @@ const Me = {
       kpis: [
         { k: 'PPTO 2027 · Mejoras Edilicias', v: '$' + fAmt(net.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
         { k: 'Aterrizaje 2026 9+3', tone: 'ater', plain: true, v: '$' + fAmt(net.FC).t + unitShort(), d: 'sin The food Market' }
+      ]
+    };
+  },
+  /* composición acotada a un foco (p. ej. solo líneas Farmacity): bloques con sub total y un total, sin TFM ni "Otros" */
+  buildFoco(C, cols, F){
+    const Z = () => ({ R25: 0, P26: 0, REAL: 0, FC: 0, P27: 0 }), add = (a, b) => { for (const k in b) a[k] = (a[k] || 0) + b[k]; return a; };
+    const cellsOf = (v, fmt, slTxt) => { const cells = {}; cols.forEach(c => {
+      if (c.k === 'FMT') cells[c.k] = { t: fmt || '', cls: 'resp' };
+      else if (c.kind === 'sl') cells[c.k] = { t: slTxt || '', cls: 'slc' };
+      else if (c.k === 'DABS') cells[c.k] = fDelta(v.P27 - v.FC);
+      else if (c.k === 'DPCT') cells[c.k] = fVar(vr(v.P27, v.FC));
+      else if (c.k === 'EJ') cells[c.k] = fRatio(v.REAL, v.FC);
+      else cells[c.k] = fAmt(v[c.k]); }); return cells; };
+    const L = C.lines.filter(F.line), rows = [], tot = Z(), blocks = [...new Set(L.map(l => l.block))];
+    blocks.forEach((bk, bi) => {
+      if (bi) rows.push({ spacer: true });
+      let prev = null; const t = Z(), B = L.filter(l => l.block === bk);
+      B.forEach(l => {
+        add(t, l.v);
+        rows.push({ label: l.det === prev ? '' : l.det, style: l.det === prev ? 'mecont' : 'meline', cells: cellsOf(l.v, l.fmt || F.fmt0 || '', l.sls.length + ' SL'), drill: { title: [].concat(l.jer)[0], sls: l.sls } });
+        prev = l.det;
+      });
+      add(tot, t);
+      if (B.length > 1 && blocks.length > 1) rows.push({ label: 'Sub total', style: 'sub', cells: cellsOf(t, '', ''), drill: { title: 'Sub total', sls: B.flatMap(l => l.sls) } });
+    });
+    const sls = L.flatMap(l => l.sls);
+    rows.push({ spacer: true }, { label: 'Total ' + F.label, style: 'grand', cells: cellsOf(tot, '', sls.length + ' SL'), drill: { title: 'Mejoras Edilicias · ' + F.label, sls } });
+    const d = fVar(vr(tot.P27, tot.FC));
+    return {
+      eyebrow: `Presupuesto CAPEX ${(state.ds.params || {}).anioPpto || 2027} · Foco ${F.foco} · Mejoras Edilicias`, title: 'Mejoras Edilicias · ' + F.label,
+      sub: `En ${unitLbl()} · Composición por jerarquización de exposición presupuestaria · Real acumulado a ${mesTxt()}`,
+      note: F.note || 'Líneas de Mejoras Edilicias del foco, según la jerarquización de PPTO27 (col. E).',
+      labelHead: 'Detalle', cols, rows,
+      kpis: [
+        { k: 'PPTO 2027 · ' + F.label, v: '$' + fAmt(tot.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
+        { k: 'Aterrizaje 2026 9+3', tone: 'ater', plain: true, v: '$' + fAmt(tot.FC).t + unitShort(), d: 'PPTO 2026: $' + fAmt(tot.P26).t + unitShort() }
       ]
     };
   },
@@ -3346,7 +3383,8 @@ const Oi = {
       resumen: { completo: { label: 'Completo', cols: ['P26','FC','P27','DABS','DPCT'] }, real: { label: 'Con real 2026', cols: ['P26','REAL','FC','P27','DPCT'] } },
       rod: { completo: { label: 'Cantidades y PPTO 2027', cols: ['Q26','QFC','Q27','DQ','P27','PU'] }, montos: { label: 'Con montos 2026', cols: ['Q26','QFC','Q27','P26','FC','P27','DPCT'] }, cant: { label: 'Solo cantidades', cols: ['Q26','QFC','Q27','DQ'] } },
       seg: { completo: { label: 'Montos y cantidades', cols: ['P26','FC','P27','DPCT','Q26','QFC','Q27'] }, montos: { label: 'Solo montos', cols: ['SL','P26','FC','P27','DABS','DPCT'] }, real: { label: 'Con real 2026', cols: ['P26','REAL','FC','P27','Q26','QFC','Q27'] } },
-      exp: { completo: { label: 'Detalle', cols: ['SL','P26','REAL','FC','P27'] }, aprob: { label: 'Aprobación', cols: ['SL','APR','CONS','SALDO','P27'] }, resp: { label: 'Con responsable', cols: ['SL','RESP','P26','FC','P27'] } }
+      exp: { completo: { label: 'Detalle', cols: ['SL','P26','REAL','FC','P27'] }, aprob: { label: 'Aprobación', cols: ['SL','APR','CONS','SALDO','P27'] }, resp: { label: 'Con responsable', cols: ['SL','RESP','P26','FC','P27'] } },
+      part: { completo: { label: 'Detalle', cols: ['SL','P26','REAL','FC','P27','DABS','DPCT'] }, aprob: { label: 'Aprobación', cols: ['SL','APR','CONS','SALDO','P27'] }, resp: { label: 'Con responsable', cols: ['SL','RESP','P26','FC','P27'] } }
     };
     return V[k];
   },
@@ -3438,7 +3476,7 @@ const Oi = {
       if (open && multi) g.lines.forEach(x => rows.push({ label: x.det, sub: x.aoTxt ? 'comprado 2026: ' + x.aoTxt : null, style: 'sl', cells: cells(x), drill: null }));
     });
   },
-  build(page, o){
+  build(page, o, F){
     const k = this.kind(page), st = this.colState(page, o);
     if (k === 'inf'){
       const tm = Me.buildOfi('me|ofi', optsOf(Me), st);
@@ -3541,6 +3579,34 @@ const Oi = {
       kpis = [{ k: 'PPTO 2027 · seguridad y telefonía', v: '$' + fAmt(t.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
               tel.length ? { k: 'Teléfonos 2027', tone: 'ater', plain: true, v: nf(0).format(tq.Q27) + ' u.', d: nf(0).format(tq.QFC) + ' en el aterrizaje 2026' } : null].filter(Boolean);
       note = 'Telefonía: Casa Central y la Operación = Robos/Pérdida + Apertura nuevos locales + Nuevos ingresos CC + Proyecto Last Mile + Obsoletos/Renovación tecnológica. Cantidades de 07_ON GOING: PPTO 2026 = AN; Aterrizaje 9+3 = AO + AP; PPTO 2027 = T. En las líneas de telefonía el monto es el PPTO 2027 por renglón (col. AL).';
+    } else if (k === 'part'){
+      // una categoría particular completa (p. ej. Iniciativas GTL), por jerarquización
+      const pt = (F && F.part) || 'Iniciativas GTL', L = keep(byPart(pt)), t = this.sumV(L);
+      title = pt; sub = 'Por jerarquización de exposición presupuestaria'; labelHead = 'Jerarquización · SL';
+      this.jerRows(rows, L, page, 'part' + pt, o, cells);
+      rows.push({ spacer: true }, { label: 'Total ' + pt, style: 'grand', cells: cells(t, L.length + ' SL'), drill: { title: pt, sls: L.map(x => x.r) } });
+      const d = fVar(vr(t.P27, t.FC));
+      kpis = [{ k: 'PPTO 2027 · ' + pt, v: '$' + fAmt(t.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
+              { k: 'Aterrizaje 2026 9+3', tone: 'ater', plain: true, v: '$' + fAmt(t.FC).t + unitShort(), d: 'PPTO 2026: $' + fAmt(t.P26).t + unitShort() }];
+      note = `Categoría particular "${pt}" de Otras Inversiones (PPTO27), abierta por jerarquización de exposición presupuestaria.`;
+    } else if (F && F.cid){
+      // Expansión comercial de un solo formato (CAPEX identificado): aprobados y, aparte, los que todavía no tienen aprobación
+      const all = byPart('Expansión comercial').filter(x => E.norm(x.r.cid) === E.norm(F.cid));
+      const L = keep(all.filter(x => x.cat !== 'sin')), out = keep(all.filter(x => x.cat === 'sin'));
+      title = 'Expansión comercial · ' + F.cid; sub = 'CAPEX identificado ' + F.cid + ' · aprobados y sin aprobación'; labelHead = 'Jerarquización · SL';
+      [[L, 'Proyectos aprobados', 'en curso y finalizados'], [out, 'Sin aprobación', 'proyectos nuevos']].forEach(([B, lab, s2], bi) => {
+        if (!B.length) return;
+        if (rows.length) rows.push({ spacer: true });
+        rows.push({ label: lab, sub: s2, style: 'blockhead', cells: {} });
+        this.jerRows(rows, B, page, 'expf' + bi, o, cells);
+        rows.push({ label: 'Sub total ' + lab.toLowerCase(), style: 'sub', cells: cells(this.sumV(B), B.length + ' SL'), drill: { title: 'Expansión comercial · ' + lab, sls: B.map(x => x.r) } });
+      });
+      const A = L.concat(out), t = this.sumV(A), ta = this.sumV(L);
+      rows.push({ spacer: true }, { label: 'Total Expansión comercial ' + F.cid, style: 'grand', cells: cells(t, A.length + ' SL'), drill: { title: 'Expansión comercial · ' + F.cid, sls: A.map(x => x.r) } });
+      const d = fVar(vr(t.P27, t.FC));
+      kpis = [{ k: 'PPTO 2027 · Expansión ' + F.cid, v: '$' + fAmt(t.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
+              { k: 'Aterrizaje 2026 9+3', tone: 'ater', plain: true, v: '$' + fAmt(t.FC).t + unitShort(), d: 'aprobados: $' + fAmt(ta.FC).t + unitShort() }];
+      note = `SL de Expansión comercial con CAPEX identificado (col. K) ${F.cid}. Aprobados = estado EN CURSO o FINALIZADO en PPTO27.`;
     } else {
       title = 'Expansión comercial'; sub = 'Proyectos aprobados (en curso y finalizados) por CAPEX identificado'; labelHead = 'Jerarquización · SL';
       const all = byPart('Expansión comercial'), L = keep(all.filter(x => x.cat !== 'sin')), out = all.filter(x => x.cat === 'sin');
@@ -4096,7 +4162,168 @@ const CrecS = {
   }
 };
 
-const CUADROS = [General, ItRes, ItResp, ItOg, ItPr, CrecF, CrecS, Me, Log, Oi, Ctl];
+
+/* ============ FOCOS · apartados por negocio (Farmacity · Simplicity + Get The Look) ============ */
+/* cada foco reúne slides de otros cuadros, acotadas al negocio, más un resumen tipo Cuadro General.
+   Las columnas y vistas de cada slide del foco son propias: no cambian las del cuadro original. */
+const FOCO_VIEW = { foco: { label: 'Foco', cols: ['P26','RACU','A93','A102','P27','V27','V102'] } };
+function focoSlVals(sls){
+  const U = 1e6, v = {}; ['R25','P26O','P26P','P26F','P26','A93O','A93P','A93','A102','RACU','P27O','P27P','P27F','P27'].forEach(k => v[k] = 0);
+  sls.forEach(r => {
+    const t = tipoOf(r), p26 = (r.p26 || 0) / U, fc = (r.fc26 || 0) / U, p27 = (r.p27 || 0) / U;
+    v.R25 += (r.r25 || 0) / U; v.P26 += p26; v.A93 += fc; v.A102 += (r.fc102 || 0) / U; v.RACU += (r.real26 || 0) / U;
+    if (t === 'og'){ v.P26O += p26; v.A93O += fc; v.P27O += p27; }
+    else if (t === 'sin'){ v.P26F += p26; v.A93P += fc; v.P27F += p27; }
+    else if (t !== 'otro'){ v.P26P += p26; v.A93P += fc; v.P27P += p27; }
+  });
+  v.P27 = v.P27O + v.P27P + v.P27F; v.A84 = null;
+  if (!has102()) v.A102 = null;
+  return v;
+}
+function focoVars(v){
+  E.COLS.filter(c => c.src === 'var').forEach(c => { const a = v[c.num], b = v[c.den]; v[c.k] = (a == null || b == null) ? null : { num: a, den: b, pct: b ? a / b - 1 : null }; });
+  return v;
+}
+function mkFoco(F){
+  const subOf = page => String(page || F.id).split('|')[1] || 'sum';
+  const defOf = page => F.subs.find(d => d.sub === subOf(page)) || F.subs[0];
+  return {
+    id: F.id, name: F.name, blurb: F.blurb, foco: true,
+    srcOf(page){ const d = defOf(page); return d.src || null; },
+    srcKey(page){ const d = defOf(page); return d.srcKey || null; },
+    views(page){ const d = defOf(page); if (!d.src) return Object.assign({}, FOCO_VIEW, E.VIEWS); return typeof d.src.views === 'function' ? d.src.views(d.srcKey) : d.src.views; },
+    colDefs(page){ const d = defOf(page); return d.src ? d.src.colDefs(d.srcKey) : General.colDefs(); },
+    defaults(){
+      const o = { byPage: {} };
+      F.subs.forEach(d => { if (d.src){ const x = d.src.defaults(); for (const k in x) if (k !== 'byPage' && k !== 'view' && k !== 'cols' && o[k] == null) o[k] = x[k]; } });
+      return o;
+    },
+    colState(page, o){
+      const d = defOf(page), bp = o.byPage || (o.byPage = {});
+      if (d.src && d.src.colState) return d.src.colState(d.srcKey, o);
+      const V = this.views(page), key = 'f_' + d.sub;
+      const st = bp[key] || (bp[key] = { view: d.src ? 'completo' : 'foco', cols: (d.src ? V.completo : V.foco).cols.slice() });
+      if (st.view !== 'custom' && V[st.view]) st.cols = V[st.view].cols.slice();
+      if (!(st.cols instanceof Set)) st.cols = new Set(st.cols);
+      return st;
+    },
+    pages(){ return F.subs.map(d => ({ key: d.sub === 'sum' ? F.id : F.id + '|' + d.sub, label: d.label })); },
+    optsHtml(o){
+      const ex = F.subs.some(d => d.src === Oi) ? `<div class="field"><span class="lab">Zoom · Otras Inversiones</span><div class="seg" data-opt="zoomAll"><button type="button" data-v="0" aria-pressed="${!o.zoomAll}">Solo totales</button><button type="button" data-v="1" aria-pressed="${!!o.zoomAll}">Abrir todos</button></div></div>
+        <div class="field"><label class="tg" for="fcEmpty"><input type="checkbox" id="fcEmpty" data-opt="hideEmpty" ${o.hideEmpty ? 'checked' : ''}>Ocultar SL sin montos</label></div>` : '';
+      return ex + `<p class="empty" style="font-size:11.5px;padding:0">${F.help}</p>`;
+    },
+    build(page, o){
+      const d = defOf(page);
+      if (!d.src) return this.buildSum(page, o);
+      const st = this.colState(page, o);
+      const oo = d.src.colState ? o : Object.assign({}, o, { view: st.view, cols: st.cols });
+      const tm = d.src.build(d.srcKey, oo, d.F);
+      if (tm && tm.eyebrow && !/Foco /.test(tm.eyebrow)) tm.eyebrow = tm.eyebrow.replace(/^(Presupuesto CAPEX \d+)/, '$1 · Foco ' + F.short);
+      return tm;
+    },
+    lines(){
+      const C = Me.calc(), oiD = Oi.data(), res = state.res.rows;
+      return F.rows.map(R => {
+        if (R.head) return R;
+        let sls = [], v, gid = null;
+        if (R.gen){ const g = res.find(r => r.id === R.gen); v = g ? Object.assign({}, g.v) : focoSlVals([]); sls = g ? (g.sls || []) : []; gid = R.gen; }
+        else {
+          if (R.me) C.lines.filter(R.me).forEach(l => sls = sls.concat(l.sls));
+          if (R.cid) sls = sls.concat(oiD.filter(x => E.norm(x.r.part) === 'expansion comercial' && E.norm(x.r.cid) === E.norm(R.cid)).map(x => x.r));
+          if (R.part) sls = sls.concat(oiD.filter(x => E.norm(x.r.part) === E.norm(R.part)).map(x => x.r));
+          v = focoVars(focoSlVals(sls));
+        }
+        return Object.assign({}, R, { v, sls, gid });
+      });
+    },
+    buildSum(page, o){
+      const st = this.colState(page, o), defs = this.colDefs().filter(c => st.cols.has(c.k));
+      const cols = defs.map(c => { const d = E.COLS.find(x => x.k === c.k); return { k: c.k, label: c.label, grp: c.grp, kind: d.src === 'var' ? 'var' : 'amt', hero: d.hero, strong: d.strong, tone: TONE[c.k] }; });
+      const cellsOf = v => { const out = {}; cols.forEach(c => out[c.k] = c.kind === 'var' ? fVar(v[c.k]) : fAmt(v[c.k])); return out; };
+      const NUM = E.COLS.filter(c => c.src !== 'var').map(c => c.k);
+      const sumOf = L => { const v = {}; NUM.forEach(k => v[k] = L.some(x => x.v[k] != null) ? L.reduce((a, x) => a + (x.v[k] || 0), 0) : null); return focoVars(v); };
+      const Ls = this.lines(), rows = [], body = Ls.filter(x => !x.head);
+      let blk = [];
+      const closeBlk = () => { if (blk.length > 1 && Ls.some(x => x.head)) rows.push({ label: 'Sub total ' + blk.name, style: 'sub', cells: cellsOf(sumOf(blk)), drill: { title: blk.name, sls: blk.flatMap(x => x.sls) } }); };
+      Ls.forEach(x => {
+        if (x.head){ if (blk.length || blk.name){ closeBlk(); rows.push({ spacer: true }); } blk = []; blk.name = x.head; rows.push({ label: x.head, style: 'blockhead', cells: {} }); return; }
+        blk.push(x);
+        rows.push({ label: x.label, sub: x.sub || null, style: Ls.some(y => y.head) ? 'child' : 'jer', level: 1, cells: cellsOf(x.v), gid: x.gid || undefined, cur: x.gid ? x.v.P27 : undefined, drill: x.sls.length ? { title: x.label, sls: x.sls } : null, goto: x.goto ? F.id + '|' + x.goto : null });
+      });
+      closeBlk();
+      const t = sumOf(body);
+      rows.push({ spacer: true }, { label: 'Total ' + F.name, style: 'grand', cells: cellsOf(t), drill: { title: F.name, sls: body.flatMap(x => x.sls) } });
+      const p = state.ds.params || {}, d1 = fVar(t.V27), gen = state.res.rows.find(r => r.id === 'TCT');
+      return {
+        eyebrow: `Presupuesto CAPEX ${p.anioPpto || 2027} · Foco ${F.short}`, title: F.name + ' · Resumen',
+        sub: `En ${unitLbl()} · Real acumulado a ${mesTxt()} · Aterrizaje 2026 9+3`,
+        note: F.note, labelHead: 'Concepto', cols, rows,
+        kpis: [
+          { k: `PPTO ${p.anioPpto || 2027} · ${F.short}`, v: '$' + fAmt(t.P27).t + unitShort(), d: (d1.t || '') + ' vs aterrizaje', up: d1.up, hero: true, tone: 'ppto' },
+          { k: 'Peso en el CAPEX c/ TFM', tone: 'ater', plain: true, v: gen && gen.v.P27 ? nf(1).format(t.P27 / gen.v.P27 * 100) + '%' : '–', d: 'del PPTO 2027 total' }
+        ]
+      };
+    },
+    checks(page, o){
+      const d = defOf(page);
+      if (d.src && d.src.checks) return d.src === Me ? [] : d.src.checks(d.srcKey, o).filter(c => !/cruza con el cuadro general/i.test(c.label || ''));
+      // el resumen del foco: cada línea vs su slide de detalle
+      const out = [], f2 = v => nf(2).format(v), Ls = this.lines().filter(x => !x.head);
+      const sinSl = Ls.filter(x => !x.sls.length && !x.gid);
+      out.push({ label: 'Líneas del foco sin SL', ok: !sinSl.length, warn: true, count: sinSl.length, detail: sinSl.map(x => x.label + ': no hay SL con esa clasificación'), okTxt: 'todas las líneas tienen SL' });
+      const dup = new Map(); Ls.forEach(x => x.sls.forEach(r => { const k = E.slKey(r.sl); dup.set(k, (dup.get(k) || []).concat(x.label)); }));
+      const dd = [...dup].filter(([, a]) => a.length > 1);
+      out.push({ label: 'SL contados en más de una línea', ok: !dd.length, count: dd.length, detail: dd.map(([k, a]) => k + ': ' + a.join(' / ')), okTxt: 'ningún SL se repite' });
+      return out;
+    }
+  };
+}
+const meIs = (det, fmt) => l => E.norm(l.det) === E.norm(det) && (fmt == null || E.norm(l.fmt) === E.norm(fmt)) && !l.tfm;
+const FocoF = mkFoco({
+  id: 'focof', name: 'Foco Farmacity', short: 'Farmacity', blurb: 'Resumen · crecimiento · mejoras edilicias · expansión comercial',
+  help: 'Reúne las slides del negocio Farmacity: crecimiento (libro Crecimiento Farma), Mejoras Edilicias (reformas y mejoras, reopening y capex varios Farmacity) y Expansión comercial con CAPEX identificado Farmacity. Las columnas de cada slide son propias del foco.',
+  note: 'Crecimiento Brick Farmacity igual que en el Cuadro General. Mejoras Edilicias por jerarquización de PPTO27 (col. E). Expansión comercial: SL con CAPEX identificado Farmacity (col. K), aprobados y sin aprobación.',
+  rows: [
+    { label: 'Crecimiento Brick Farmacity', gen: 'CB|Farmacity', goto: 'crec' },
+    { label: 'Reformas y mejoras Farmacity', me: meIs('Reformas y mejoras', 'Farmacity'), goto: 'me' },
+    { label: 'Reformas reopening', me: meIs('Reformas reopening'), goto: 'me' },
+    { label: 'Capex varios Farmacity', me: meIs('Capex varios', 'Farmacity'), goto: 'me' },
+    { label: 'Expansión comercial Farmacity', cid: 'Farmacity', goto: 'exp' }
+  ],
+  subs: [
+    { sub: 'sum', label: 'Resumen del foco' },
+    { sub: 'crec', label: 'Crecimiento · 2026 y 2027', src: CrecF, srcKey: 'cfarma|res' },
+    { sub: 'me', label: 'Mejoras Edilicias · composición', src: Me, srcKey: 'me', F: { foco: 'Farmacity', label: 'Farmacity', fmt0: 'Farmacity', line: l => ['Reformas y mejoras|farmacity', 'Reformas reopening|', 'Capex varios|farmacity'].some(x => { const [d, f] = x.split('|'); return E.norm(l.det) === E.norm(d) && (!f || E.norm(l.fmt) === f) && !l.tfm; }),
+      note: 'Reformas y mejoras Farmacity, Reformas reopening y Capex varios Farmacity, según la jerarquización de exposición presupuestaria de PPTO27 (col. E).' } },
+    { sub: 'exp', label: 'Expansión comercial · Farmacity', src: Oi, srcKey: 'oi|exp', F: { cid: 'Farmacity' } }
+  ]
+});
+const FocoS = mkFoco({
+  id: 'focos', name: 'Foco Simplicity y Get The Look', short: 'Simplicity + GTL', blurb: 'Resumen · crecimiento Simplicity · mejoras edilicias · iniciativas GTL',
+  help: 'Reúne las slides de Simplicity y Get The Look: crecimiento Simplicity (libro Crecimiento Simplicity), Mejoras Edilicias de ambos formatos e Iniciativas GTL. Las columnas de cada slide son propias del foco.',
+  note: 'Crecimiento Brick igual que en el Cuadro General. Mejoras Edilicias por jerarquización de PPTO27 (col. E). Iniciativas GTL: categoría particular de Otras Inversiones.',
+  rows: [
+    { head: 'Simplicity' },
+    { label: 'Crecimiento Brick Simplicity', gen: 'CB|Simplicity', goto: 'crec' },
+    { label: 'Reformas y mejoras Simplicity', me: meIs('Reformas y mejoras', 'Simplicity'), goto: 'me' },
+    { label: 'Capex varios Simplicity', me: meIs('Capex varios', 'Simplicity'), goto: 'me' },
+    { head: 'Get The Look' },
+    { label: 'Crecimiento Brick Get The Look', gen: 'CB|Get The Look' },
+    { label: 'Reformas y mejoras Get The Look', me: meIs('Reformas y mejoras', 'Get The Look'), goto: 'me' },
+    { label: 'Capex varios Get The Look', me: meIs('Capex varios', 'Get The Look'), goto: 'me' },
+    { label: 'Iniciativas GTL', part: 'Iniciativas GTL', goto: 'ini' }
+  ],
+  subs: [
+    { sub: 'sum', label: 'Resumen del foco' },
+    { sub: 'crec', label: 'Crecimiento Simplicity', src: CrecS, srcKey: 'csimpli' },
+    { sub: 'me', label: 'Mejoras Edilicias · composición', src: Me, srcKey: 'me', F: { foco: 'Simplicity + GTL', label: 'Simplicity y Get The Look', line: l => ['reformas y mejoras', 'capex varios'].includes(E.norm(l.det)) && ['simplicity', 'get the look'].includes(E.norm(l.fmt)) && !l.tfm,
+      note: 'Reformas y mejoras y Capex varios de Simplicity y Get The Look, según la jerarquización de exposición presupuestaria de PPTO27 (col. E).' } },
+    { sub: 'ini', label: 'Iniciativas GTL', src: Oi, srcKey: 'oi|part', F: { part: 'Iniciativas GTL' } }
+  ]
+});
+
+const CUADROS = [General, ItRes, ItResp, ItOg, ItPr, CrecF, CrecS, Me, Log, Oi, FocoF, FocoS, Ctl];
 const CUADROS_ALL = CUADROS.slice();
 if (SHARE) for (let i = CUADROS.length - 1; i >= 0; i--) if (!SHARE.cuadros.includes(CUADROS[i].id)) CUADROS.splice(i, 1);
 const cuadroOf = key => CUADROS.find(c => key === c.id || key.startsWith(c.id + '|'));
@@ -4478,8 +4705,8 @@ const UNI_ORDER = ['TIPO','SL','RESP','FMT','R25','P26','REAL','FCR','FC','A93',
 const GEN_SKIP = new Set(['SL','R25','P26','REAL','FC','P27','DABS','DPCT','D26','D25','EJ','PCT']);
 function uniExtras(pg){
   if (!pg || pg.cuadro === Ctl || (pg.cuadro.locked && pg.cuadro.locked(pg.key))) return [];
-  const own = new Set(pg.cuadro.colDefs(pg.key).map(c => c.k));
-  return UNI_COLS.filter(c => !own.has(c.k) && !(/^(F102|D102)$/.test(c.k) && (!has102() || own.has('A102') || /^(cfarma|csimpli)/.test(pg.key))) && !((pg.cuadro === General || pg.cuadro === ItRes) && GEN_SKIP.has(c.k)) && !(pg.cuadro === Me && pg.key === 'me|ofi') && !(pg.cuadro === Oi && pg.key === 'oi|inf'));
+  const own = new Set(pg.cuadro.colDefs(pg.key).map(c => c.k)); const sp = srcPg(pg);
+  return UNI_COLS.filter(c => !own.has(c.k) && !(/^(F102|D102)$/.test(c.k) && (!has102() || own.has('A102') || /^(cfarma|csimpli)/.test(sp.key))) && !((sp.cuadro === General || sp.cuadro === ItRes) && GEN_SKIP.has(c.k)) && !(sp.cuadro === Me && sp.key === 'me|ofi') && !(sp.cuadro === Oi && sp.key === 'oi|inf'));
 }
 function uniVals(sls){
   const U = 1e6, prm = (state.ds && state.ds.pr) || {}, v = { R25: 0, P26: 0, REAL: 0, FC: 0, F102: 0, P27: 0, APR: 0, CONS: 0, SALDO: 0, FCR: 0, EXC: 0, n08: 0 };
@@ -4538,8 +4765,9 @@ function addUniCols(tm, pg){
 /* con el aterrizaje 10+2 elegido, las etiquetas "9+3" de los montos pasan a "10+2"
    (no en Crecimiento, que trae su 9+3 de su propio libro, ni en cantidades / horas, que salen de otras hojas) */
 const ATR_SKIP = new Set(['cfarma', 'csimpli']);
+const srcPg = pg => { if (!pg || !pg.cuadro.foco) return pg; const c = pg.cuadro.srcOf(pg.key); return c ? { cuadro: c, key: pg.cuadro.srcKey(pg.key) } : { cuadro: General, key: 'general' }; };
 const has102 = () => !!(state.ds && state.ds.has102);
-const atrOn = pg => state.aterr === '102' && state.ds && state.ds.aterr === '102' && !(pg && ATR_SKIP.has(pg.cuadro.id));
+const atrOn = pg => state.aterr === '102' && state.ds && state.ds.aterr === '102' && !(pg && ATR_SKIP.has(srcPg(pg).cuadro.id));
 // el FCTS mensual (CA:CL) se nombra según el último mes con real: octubre = 10+2, noviembre = 11+1…
 const atrLbl = () => { const m = state.ds && state.ds.lastReal >= 0 ? state.ds.lastReal + 1 : 10; return m + '+' + (12 - m); };
 const atr = s => typeof s === 'string' ? s.replace(/9\+3/g, atrLbl()) : s;
@@ -5151,7 +5379,7 @@ function renderViews(){
 }
 function renderColGrid(){
   const pg = currentPage(), o = colOpts(pg);
-  const t102 = has102() && !ATR_SKIP.has(pg.cuadro.id) ? `<label class="tg t102" for="c_show102"><input type="checkbox" id="c_show102" data-show102="1" ${state.hide102[pg.key] ? '' : 'checked'}>Mostrar aterrizaje ${atrLbl()} en esta slide</label>` : '';
+  const t102 = has102() && !ATR_SKIP.has(srcPg(pg).cuadro.id) ? `<label class="tg t102" for="c_show102"><input type="checkbox" id="c_show102" data-show102="1" ${state.hide102[pg.key] ? '' : 'checked'}>Mostrar aterrizaje ${atrLbl()} en esta slide</label>` : '';
   if (pg.cuadro.locked && pg.cuadro.locked(pg.key)){ $('#colgrid').innerHTML = t102 + `<div class="lockbox"><b>Cuadro preestablecido</b><span>Columnas, aperturas y filtros fijos: se ve y se exporta siempre igual.</span><button class="btn" type="button" data-act="unlock">Editar una copia en Personalizado</button></div>`; return; }
   let html = '', last = undefined;
   pg.cuadro.colDefs(pg.key).forEach(d => {
@@ -5864,7 +6092,7 @@ async function syncFolder(ask){
 
 /* ============ compartir: motor estático con los datos de hoy ============ */
 // genera un HTML único con los datos ya adentro (solo los de los cuadros elegidos), sin carpeta, controles ni versiones
-const SHARE_SCOPE = { csimpli: ['CB'], cfarma: ['CB'], itres: ['IT'], itresp: ['IT'], itog: ['IT'], itpr: ['IT'], me: ['ME'], log: ['LOG', 'OPL'], oi: ['OI'] };
+const SHARE_SCOPE = { focof: ['CB','ME','OI'], focos: ['CB','ME','OI'], csimpli: ['CB'], cfarma: ['CB'], itres: ['IT'], itresp: ['IT'], itog: ['IT'], itpr: ['IT'], me: ['ME'], log: ['LOG', 'OPL'], oi: ['OI'] };
 function shareData(ids){
   const full = state.dsFull || state.ds;
   if (ids.includes('general')) return { ds: full, mz: state.mz || null };
@@ -5955,7 +6183,7 @@ async function buildShare(ids, fecha, para, verIds, verNote){
     ui.notes = Object.fromEntries(Object.entries(ui.notes || {}).filter(([k]) => inSel(k)));
     if (!ids.includes(ui.page && String(ui.page).split('|')[0])) ui.page = (CUADROS_ALL.find(c => c.id === ids[0]).pages(optsOf(CUADROS_ALL.find(c => c.id === ids[0])))[0] || {}).key;
     const d = shareData(ids);
-    const payload = { id: Date.now().toString(36), fecha, para, cuadros: ids, ds: d.ds, mz: d.mz, cf: ids.includes('cfarma') ? state.cf : null, cs: ids.includes('csimpli') ? state.cs : null, vers, notesV, ui };
+    const payload = { id: Date.now().toString(36), fecha, para, cuadros: ids, ds: d.ds, mz: d.mz, cf: ids.includes('cfarma') || ids.includes('focof') ? state.cf : null, cs: ids.includes('csimpli') || ids.includes('focos') ? state.cs : null, vers, notesV, ui };
     const json = JSON.stringify(payload).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
     html = html.replace(MARK, () => json);
     const name = 'Áurea CAPEX' + (para ? ' - ' + para.replace(/[\\/:*?"<>|]/g, '') : '') + ' - ' + fecha.replace(/\//g, '-') + '.html';
@@ -5986,7 +6214,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="09/12/2026 09:38";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="09/12/2026 12:16";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
