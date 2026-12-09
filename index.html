@@ -803,7 +803,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 14:23</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 14:28</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 14:23</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 14:28</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -3052,7 +3052,7 @@ const Me = {
     rows.push({ spacer: true }, { label: 'Total ' + F.label, style: 'grand', cells: cellsOf(tot, '', sls.length + ' SL'), drill: { title: 'Mejoras Edilicias · ' + F.label, sls } });
     const d = fVar(vr(tot.P27, tot.FC));
     return {
-      eyebrow: `Presupuesto CAPEX ${(state.ds.params || {}).anioPpto || 2027} · Foco ${F.foco} · Mejoras Edilicias`, title: 'Mejoras Edilicias · ' + F.label,
+      eyebrow: `Presupuesto CAPEX ${(state.ds.params || {}).anioPpto || 2027} · ${F.tag || 'Foco ' + F.foco} · Mejoras Edilicias`, title: 'Mejoras Edilicias · ' + F.label,
       sub: `En ${unitLbl()} · Composición por jerarquización de exposición presupuestaria · Real acumulado a ${mesTxt()}`,
       note: F.note || 'Líneas de Mejoras Edilicias del foco, según la jerarquización de PPTO27 (col. E).',
       labelHead: 'Detalle', cols, rows,
@@ -4222,7 +4222,7 @@ function mkFoco(F){
       const st = this.colState(page, o);
       const oo = d.src.colState ? o : Object.assign({}, o, { view: st.view, cols: st.cols });
       const tm = d.src.build(d.srcKey, oo, d.F);
-      if (tm && tm.eyebrow && !/Foco /.test(tm.eyebrow)) tm.eyebrow = tm.eyebrow.replace(/^(Presupuesto CAPEX \d+)/, '$1 · Foco ' + F.short);
+      if (tm && tm.eyebrow && tm.eyebrow.indexOf(F.tag || 'Foco ') < 0) tm.eyebrow = tm.eyebrow.replace(/^(Presupuesto CAPEX \d+)/, '$1 · ' + (F.tag || 'Foco ' + F.short));
       return tm;
     },
     lines(){
@@ -4259,7 +4259,7 @@ function mkFoco(F){
       rows.push({ spacer: true }, { label: 'Total ' + F.name, style: 'grand', cells: cellsOf(t), drill: { title: F.name, sls: body.flatMap(x => x.sls) } });
       const p = state.ds.params || {}, d1 = fVar(t.V27), gen = state.res.rows.find(r => r.id === 'TCT');
       return {
-        eyebrow: `Presupuesto CAPEX ${p.anioPpto || 2027} · Foco ${F.short}`, title: F.name + ' · Resumen',
+        eyebrow: `Presupuesto CAPEX ${p.anioPpto || 2027} · ${F.tag || 'Foco ' + F.short}`, title: F.name + ' · Resumen',
         sub: `En ${unitLbl()} · Real acumulado a ${mesTxt()} · Aterrizaje 2026 9+3`,
         note: F.note, labelHead: 'Concepto', cols, rows,
         kpis: [
@@ -4327,7 +4327,29 @@ const FocoS = mkFoco({
   ]
 });
 
-const CUADROS = [General, ItRes, ItResp, ItOg, ItPr, CrecF, CrecS, Me, Log, Oi, FocoF, FocoS, Ctl];
+const FocoC = mkFoco({
+  id: 'fococ', name: 'Compras y contrataciones', short: 'Compras y contrataciones', tag: 'Compras y contrataciones', blurb: 'Resumen · rodados · seguridad y telefonía · infraestructura corporativa · materiales',
+  help: 'Reúne lo que gestiona Compras y contrataciones: Rodados, Otros (seguridad y telefonía) e Infraestructura corporativa de Otras Inversiones, y Materiales y herramientas de Mejoras Edilicias. Las columnas de cada slide son propias del apartado.',
+  note: 'Rodados, Otros (seguridad y telefonía) e Infraestructura corporativa: categorías particulares de Otras Inversiones (PPTO27). Materiales y herramientas: línea de Mejoras Edilicias según la jerarquización de PPTO27 (col. E).',
+  rows: [
+    { head: 'Otras Inversiones' },
+    { label: 'Rodados', part: 'Rodados', goto: 'rod' },
+    { label: 'Otros (seguridad y telefonía)', part: 'Otros (Seguridad y telefonia)', goto: 'seg' },
+    { label: 'Infraestructura corporativa', part: 'Infraestructura corporativa', goto: 'inf' },
+    { head: 'Mejoras Edilicias' },
+    { label: 'Materiales y herramientas', me: meIs('Materiales y herramientas'), goto: 'me' }
+  ],
+  subs: [
+    { sub: 'sum', label: 'Resumen' },
+    { sub: 'rod', label: 'Rodados', src: Oi, srcKey: 'oi|rod' },
+    { sub: 'seg', label: 'Seguridad y telefonía', src: Oi, srcKey: 'oi|seg' },
+    { sub: 'inf', label: 'Infraestructura corporativa', src: Oi, srcKey: 'oi|inf' },
+    { sub: 'me', label: 'Materiales y herramientas', src: Me, srcKey: 'me', F: { foco: 'Compras y contrataciones', tag: 'Compras y contrataciones', label: 'Materiales y herramientas', line: meIs('Materiales y herramientas'),
+      note: 'Materiales y herramientas de Mejoras Edilicias, según la jerarquización de exposición presupuestaria de PPTO27 (col. E).' } }
+  ]
+});
+
+const CUADROS = [General, ItRes, ItResp, ItOg, ItPr, CrecF, CrecS, Me, Log, Oi, FocoF, FocoS, FocoC, Ctl];
 const CUADROS_ALL = CUADROS.slice();
 if (SHARE) for (let i = CUADROS.length - 1; i >= 0; i--) if (!SHARE.cuadros.includes(CUADROS[i].id)) CUADROS.splice(i, 1);
 const cuadroOf = key => CUADROS.find(c => key === c.id || key.startsWith(c.id + '|'));
@@ -6097,7 +6119,7 @@ async function syncFolder(ask){
 
 /* ============ compartir: motor estático con los datos de hoy ============ */
 // genera un HTML único con los datos ya adentro (solo los de los cuadros elegidos), sin carpeta, controles ni versiones
-const SHARE_SCOPE = { focof: ['CB','ME','OI'], focos: ['CB','ME','OI'], csimpli: ['CB'], cfarma: ['CB'], itres: ['IT'], itresp: ['IT'], itog: ['IT'], itpr: ['IT'], me: ['ME'], log: ['LOG', 'OPL'], oi: ['OI'] };
+const SHARE_SCOPE = { fococ: ['ME','OI'], focof: ['CB','ME','OI'], focos: ['CB','ME','OI'], csimpli: ['CB'], cfarma: ['CB'], itres: ['IT'], itresp: ['IT'], itog: ['IT'], itpr: ['IT'], me: ['ME'], log: ['LOG', 'OPL'], oi: ['OI'] };
 function shareData(ids){
   const full = state.dsFull || state.ds;
   if (ids.includes('general')) return { ds: full, mz: state.mz || null };
@@ -6219,7 +6241,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="09/12/2026 14:23";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="09/12/2026 14:28";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
