@@ -803,7 +803,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 14:03</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 14:23</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 14:03</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 14:23</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -3589,11 +3589,12 @@ const Oi = {
       kpis = [{ k: 'PPTO 2027 · ' + pt, v: '$' + fAmt(t.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
               { k: 'Aterrizaje 2026 9+3', tone: 'ater', plain: true, v: '$' + fAmt(t.FC).t + unitShort(), d: 'PPTO 2026: $' + fAmt(t.P26).t + unitShort() }];
       note = `Categoría particular "${pt}" de Otras Inversiones (PPTO27), abierta por jerarquización de exposición presupuestaria.`;
-    } else if (F && F.cid){
+    } else if (F && (F.cid || F.cids)){
       // Expansión comercial de un solo formato (CAPEX identificado): aprobados y, aparte, los que todavía no tienen aprobación
-      const all = byPart('Expansión comercial').filter(x => E.norm(x.r.cid) === E.norm(F.cid));
+      const CIDS = (F.cids || [F.cid]).map(fmtN), LBL = F.label || F.cid;
+      const all = byPart('Expansión comercial').filter(x => CIDS.includes(fmtN(x.r.cid)));
       const L = keep(all.filter(x => x.cat !== 'sin')), out = keep(all.filter(x => x.cat === 'sin'));
-      title = 'Expansión comercial · ' + F.cid; sub = 'CAPEX identificado ' + F.cid + ' · aprobados y sin aprobación'; labelHead = 'Jerarquización · SL';
+      title = 'Expansión comercial · ' + LBL; sub = 'CAPEX identificado ' + LBL + ' · aprobados y sin aprobación'; labelHead = 'Jerarquización · SL';
       [[L, 'Proyectos aprobados', 'en curso y finalizados'], [out, 'Sin aprobación', 'proyectos nuevos']].forEach(([B, lab, s2], bi) => {
         if (!B.length) return;
         if (rows.length) rows.push({ spacer: true });
@@ -3602,11 +3603,11 @@ const Oi = {
         rows.push({ label: 'Sub total ' + lab.toLowerCase(), style: 'sub', cells: cells(this.sumV(B), B.length + ' SL'), drill: { title: 'Expansión comercial · ' + lab, sls: B.map(x => x.r) } });
       });
       const A = L.concat(out), t = this.sumV(A), ta = this.sumV(L);
-      rows.push({ spacer: true }, { label: 'Total Expansión comercial ' + F.cid, style: 'grand', cells: cells(t, A.length + ' SL'), drill: { title: 'Expansión comercial · ' + F.cid, sls: A.map(x => x.r) } });
+      rows.push({ spacer: true }, { label: 'Total Expansión comercial ' + LBL, style: 'grand', cells: cells(t, A.length + ' SL'), drill: { title: 'Expansión comercial · ' + LBL, sls: A.map(x => x.r) } });
       const d = fVar(vr(t.P27, t.FC));
-      kpis = [{ k: 'PPTO 2027 · Expansión ' + F.cid, v: '$' + fAmt(t.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
+      kpis = [{ k: 'PPTO 2027 · Expansión ' + (F.short || LBL), v: '$' + fAmt(t.P27).t + unitShort(), d: (d.t || '') + ' vs aterrizaje 9+3', up: d.up, hero: true, tone: 'ppto' },
               { k: 'Aterrizaje 2026 9+3', tone: 'ater', plain: true, v: '$' + fAmt(t.FC).t + unitShort(), d: 'aprobados: $' + fAmt(ta.FC).t + unitShort() }];
-      note = `SL de Expansión comercial con CAPEX identificado (col. K) ${F.cid}. Aprobados = estado EN CURSO o FINALIZADO en PPTO27.`;
+      note = `SL de Expansión comercial con CAPEX identificado (col. K) ${LBL}. Aprobados = estado EN CURSO o FINALIZADO en PPTO27.`;
     } else {
       title = 'Expansión comercial'; sub = 'Proyectos aprobados (en curso y finalizados) por CAPEX identificado'; labelHead = 'Jerarquización · SL';
       const all = byPart('Expansión comercial'), L = keep(all.filter(x => x.cat !== 'sin')), out = all.filter(x => x.cat === 'sin');
@@ -4166,6 +4167,8 @@ const CrecS = {
 /* ============ FOCOS · apartados por negocio (Farmacity · Simplicity + Get The Look) ============ */
 /* cada foco reúne slides de otros cuadros, acotadas al negocio, más un resumen tipo Cuadro General.
    Las columnas y vistas de cada slide del foco son propias: no cambian las del cuadro original. */
+/* formato normalizado: "GTL" y "Get The Look" son lo mismo */
+const fmtN = x => { const n = E.norm(x); return n === 'gtl' || n === 'get the look' || n === 'getthelook' ? 'get the look' : n; };
 const FOCO_VIEW = { foco: { label: 'Foco', cols: ['P26','RACU','A93','A102','P27','V27','V102'] } };
 function focoSlVals(sls){
   const U = 1e6, v = {}; ['R25','P26O','P26P','P26F','P26','A93O','A93P','A93','A102','RACU','P27O','P27P','P27F','P27'].forEach(k => v[k] = 0);
@@ -4230,7 +4233,7 @@ function mkFoco(F){
         if (R.gen){ const g = res.find(r => r.id === R.gen); v = g ? Object.assign({}, g.v) : focoSlVals([]); sls = g ? (g.sls || []) : []; gid = R.gen; }
         else {
           if (R.me) C.lines.filter(R.me).forEach(l => sls = sls.concat(l.sls));
-          if (R.cid) sls = sls.concat(oiD.filter(x => E.norm(x.r.part) === 'expansion comercial' && E.norm(x.r.cid) === E.norm(R.cid)).map(x => x.r));
+          if (R.cid) sls = sls.concat(oiD.filter(x => E.norm(x.r.part) === 'expansion comercial' && fmtN(x.r.cid) === fmtN(R.cid)).map(x => x.r));
           if (R.part) sls = sls.concat(oiD.filter(x => E.norm(x.r.part) === E.norm(R.part)).map(x => x.r));
           v = focoVars(focoSlVals(sls));
         }
@@ -4279,7 +4282,7 @@ function mkFoco(F){
     }
   };
 }
-const meIs = (det, fmt) => l => E.norm(l.det) === E.norm(det) && (fmt == null || E.norm(l.fmt) === E.norm(fmt)) && !l.tfm;
+const meIs = (det, fmt) => l => E.norm(l.det) === E.norm(det) && (fmt == null || fmtN(l.fmt) === fmtN(fmt)) && !l.tfm;
 const FocoF = mkFoco({
   id: 'focof', name: 'Foco Farmacity', short: 'Farmacity', blurb: 'Resumen · crecimiento · mejoras edilicias · expansión comercial',
   help: 'Reúne las slides del negocio Farmacity: crecimiento (libro Crecimiento Farma), Mejoras Edilicias (reformas y mejoras, reopening y capex varios Farmacity) y Expansión comercial con CAPEX identificado Farmacity. Las columnas de cada slide son propias del foco.',
@@ -4300,24 +4303,27 @@ const FocoF = mkFoco({
   ]
 });
 const FocoS = mkFoco({
-  id: 'focos', name: 'Foco Simplicity y Get The Look', short: 'Simplicity + GTL', blurb: 'Resumen · crecimiento Simplicity · mejoras edilicias',
-  help: 'Reúne las slides de Simplicity y Get The Look: crecimiento Simplicity (libro Crecimiento Simplicity), Mejoras Edilicias de ambos formatos. Las columnas de cada slide son propias del foco.',
-  note: 'Crecimiento Brick igual que en el Cuadro General. Mejoras Edilicias por jerarquización de PPTO27 (col. E).',
+  id: 'focos', name: 'Foco Simplicity y Get The Look', short: 'Simplicity + GTL', blurb: 'Resumen · crecimiento Simplicity · mejoras edilicias · expansión comercial',
+  help: 'Reúne las slides de Simplicity y Get The Look: crecimiento Simplicity (libro Crecimiento Simplicity), Mejoras Edilicias y Expansión comercial de ambos formatos. Las columnas de cada slide son propias del foco.',
+  note: 'Crecimiento Brick igual que en el Cuadro General. Mejoras Edilicias por jerarquización de PPTO27 (col. E). Expansión comercial: SL con CAPEX identificado Simplicity o Get The Look (col. K), aprobados y sin aprobación.',
   rows: [
     { head: 'Simplicity' },
     { label: 'Crecimiento Brick Simplicity', gen: 'CB|Simplicity', goto: 'crec' },
     { label: 'Reformas y mejoras Simplicity', me: meIs('Reformas y mejoras', 'Simplicity'), goto: 'me' },
     { label: 'Capex varios Simplicity', me: meIs('Capex varios', 'Simplicity'), goto: 'me' },
+    { label: 'Expansión comercial Simplicity', cid: 'Simplicity', goto: 'exp' },
     { head: 'Get The Look' },
     { label: 'Crecimiento Brick Get The Look', gen: 'CB|Get The Look' },
     { label: 'Reformas y mejoras Get The Look', me: meIs('Reformas y mejoras', 'Get The Look'), goto: 'me' },
-    { label: 'Capex varios Get The Look', me: meIs('Capex varios', 'Get The Look'), goto: 'me' }
+    { label: 'Capex varios Get The Look', me: meIs('Capex varios', 'Get The Look'), goto: 'me' },
+    { label: 'Expansión comercial Get The Look', cid: 'Get The Look', goto: 'exp' }
   ],
   subs: [
     { sub: 'sum', label: 'Resumen del foco' },
     { sub: 'crec', label: 'Crecimiento Simplicity', src: CrecS, srcKey: 'csimpli' },
-    { sub: 'me', label: 'Mejoras Edilicias · composición', src: Me, srcKey: 'me', F: { foco: 'Simplicity + GTL', label: 'Simplicity y Get The Look', line: l => ['reformas y mejoras', 'capex varios'].includes(E.norm(l.det)) && ['simplicity', 'get the look'].includes(E.norm(l.fmt)) && !l.tfm,
-      note: 'Reformas y mejoras y Capex varios de Simplicity y Get The Look, según la jerarquización de exposición presupuestaria de PPTO27 (col. E).' } }
+    { sub: 'me', label: 'Mejoras Edilicias · composición', src: Me, srcKey: 'me', F: { foco: 'Simplicity + GTL', label: 'Simplicity y Get The Look', line: l => ['reformas y mejoras', 'capex varios'].includes(E.norm(l.det)) && ['simplicity', 'get the look'].includes(fmtN(l.fmt)) && !l.tfm,
+      note: 'Reformas y mejoras y Capex varios de Simplicity y Get The Look, según la jerarquización de exposición presupuestaria de PPTO27 (col. E).' } },
+    { sub: 'exp', label: 'Expansión comercial · Simplicity y GTL', src: Oi, srcKey: 'oi|exp', F: { cids: ['Simplicity', 'Get The Look'], label: 'Simplicity y Get The Look', short: 'Simpli + GTL' } }
   ]
 });
 
@@ -6213,7 +6219,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="09/12/2026 14:03";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="09/12/2026 14:23";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
