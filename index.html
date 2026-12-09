@@ -803,7 +803,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 16:17</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 09/12/2026 16:23</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 16:17</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 09/12/2026 16:23</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -6142,6 +6142,8 @@ function renderShare(){
   const el = $('#drawer'); state.drill = null; el.hidden = false;
   const list = CUADROS_ALL.filter(c => c !== Ctl);
   const pre = new Set(state._shareSel || ['itres', 'itog', 'itpr']);
+  // el archivo compartido arranca igual a lo que estás viendo: mismas versiones comparadas, justificaciones y objetivo
+  state._shareVer = !!(state.ver.on && (state.ver.sel || []).length); state._shareVerSel = (state.ver.sel || []).slice(0, 3); state._shareVerNote = !!(state.ver.on && state.ver.note); state._shareObj = !!state.obj.on;
   el.innerHTML = `<div class="drawer-head"><h2>Compartir motor estático</h2><span class="muted">Un archivo HTML con los datos de hoy: se abre con doble clic, sin carpeta ni Excel</span><button class="btn" type="button" id="drClose">Cerrar</button></div>
     <div class="share-grid">
       <div><span class="lab">Cuadros que incluye</span>
@@ -6151,7 +6153,7 @@ function renderShare(){
         <div class="field" style="margin-top:0"><label for="shFecha">Actualizado al</label><input id="shFecha" type="text" maxlength="20" value="${esc(hoy())}"></div>
         <div class="field"><label for="shPara">Para (opcional, va en el nombre del archivo)</label><input id="shPara" type="text" maxlength="30" placeholder="Ej.: IT" value="${esc(state._sharePara || '')}"></div>
         <div class="field"><label class="tg"><input type="checkbox" id="shVer"${state._shareVer ? ' checked' : ''}>Incluir el comparativo con versiones</label>
-          <div id="shVerBox" class="sh-ver"${state._shareVer ? '' : ' hidden'}>${allVers().length ? allVers().map(v => `<label class="tg"><input type="checkbox" class="shv" value="${esc(v.id)}"${(state._shareVerSel || state.ver.sel || []).includes(v.id) ? ' checked' : ''}><span><b>${esc(v.name)}</b> <small class="muted">${v.date ? new Date(v.date).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : esc(v.where || '')}</small></span></label>`).join('') : '<span class="muted">No hay versiones guardadas.</span>'}
+          <div id="shVerBox" class="sh-ver"${state._shareVer ? '' : ' hidden'}>${allVers().length ? allVers().map(v => `<label class="tg"><input type="checkbox" class="shv" value="${esc(v.id)}"${state._shareVerSel.includes(v.id) ? ' checked' : ''}><span><b>${esc(v.name)}</b> <small class="muted">${v.date ? new Date(v.date).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : esc(v.where || '')}</small></span></label>`).join('') : '<span class="muted">No hay versiones guardadas.</span>'}
             <label class="tg"><input type="checkbox" id="shVerNote"${state._shareVerNote ? ' checked' : ''}>Con justificaciones</label>
             <span class="muted" style="font-size:11.5px">Hasta 3 versiones. Las columnas aparecen en las slides y en lo que exporten.</span></div></div>
         ${objBase() ? `<div class="field"><label class="tg"><input type="checkbox" id="shObj"${(state._shareObj != null ? state._shareObj : state.obj.on) ? ' checked' : ''}>Incluir el objetivo de recorte <b>−${esc(String(state.obj.pct))}% s/ «${esc(objBase().name)}»</b></label>
@@ -6211,7 +6213,7 @@ async function buildShare(ids, fecha, para, verIds, verNote, withObj){
       if (verNote) Object.entries(NOTES).forEach(([k, x]) => { const [vid, ...rest] = k.split('|'), r = rest.join('|'); if (verIds.includes(vid) && (gen || ids.includes(r.split('|')[0]))) notesV[k] = x; });
     }
     const vsel = vers.map(v => v.id).filter(id => verIds.includes(id));
-    ui.ver = vsel.length ? { on: true, exp: true, note: !!verNote, sel: vsel } : { on: false, exp: false, note: false, sel: [] };
+    ui.ver = vsel.length ? Object.assign({}, state.ver, { on: true, exp: true, note: !!verNote, sel: vsel }) : Object.assign({}, state.ver, { on: false, exp: false, note: false, sel: [] });
     ui.obj = ob && vers.some(v => v.id === ob.id) ? { on: true, pct: state.obj.pct, base: ob.id, exp: true } : { on: false, pct: state.obj.pct, base: null, exp: true };
     if (withObj && !ui.obj.on) toast('La versión del objetivo no tiene detalle para estos cuadros: el archivo va sin objetivo.', 7000);
     const inSel = k => ids.includes(String(k).split('|')[0]);
@@ -6251,7 +6253,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="09/12/2026 16:17";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="09/12/2026 16:23";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
