@@ -803,7 +803,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 10/12/2026 10:28</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 10/12/2026 10:31</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 10/12/2026 10:28</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 10/12/2026 10:31</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -1822,9 +1822,10 @@ html.presenting .tc-add{display:none}
       const r = A[i]; if (!r || r[0] == null || String(r[0]).trim() === '') continue;
       const sl = r[ci.sl] == null ? '' : String(r[ci.sl]).trim(), est = norm(r[ci.est]), tot = num(r[ci.tot]), p27 = num(r[ci.p27]), p28 = ci.p28 >= 0 ? num(r[ci.p28]) : 0;
       let b = null;
-      if (est === 'en curso') b = 'pase';
-      // búsquedas: estado N/A (SL que empiezan con 2, o ajustes sin obra como el 999999). Los ajustes pueden ir con % negativo (restan obras)
-      else if (!est || est === 'n/a' || est === '#n/a' || est === '#n/d') b = Math.abs(p27) >= 0.999 ? 'b27' : Math.abs(p28) > 0.01 ? 'b28' : null;
+      // SL que empiezan con 9999 = ajustes (p. ej. el recorte de la reunión): bloque propio, en la línea de su MODELO
+      if (/^9999/.test(sl)) b = 'aj';
+      else if (est === 'en curso') b = 'pase';
+      else if (/^2/.test(sl) && (!est || est === 'n/a' || est === '#n/a' || est === '#n/d')) b = Math.abs(p27) >= 0.999 ? 'b27' : Math.abs(p28) > 0.01 ? 'b28' : null;
       const ln = cfLineOf(r[0]);
       obras.push({ fila: i + 1, modelo: String(r[0]).trim(), line: ln ? ln.label : null, grp: ln ? ln.grp : null, sl, nom: r[ci.nom] == null ? '' : String(r[ci.nom]), est: r[ci.est] == null ? '' : String(r[ci.est]),
         cla: ci.cla >= 0 && r[ci.cla] != null ? String(r[ci.cla]) : '', clas: ci.clas >= 0 && r[ci.clas] != null ? String(r[ci.clas]) : '',
@@ -3834,13 +3835,21 @@ Me.checksOfi = function(o){
 /* ============ CUADRO · Crecimiento Farmacity (libro "PPTO 2027 - CAPEX - Crecimiento Farma") ============
    2026: hoja CUADRO tal cual (+ 9+3) · 2027: hoja ANALISIS obra por obra → pase de año (en curso), búsquedas 2027 y 2027→2028 */
 const CF_B26 = [['p26', 'PPTO 2026', 'ppto'], ['ap25', 'Aprobados 2025 → 2026', 'real'], ['b2626', 'Obras 2026 fin 2026 · búsqueda', 'fut'], ['b2627', 'Obras 2026 fin 2027 · búsqueda', 'fut2'], ['real', 'Real 2026', 'real'], ['fc', 'Aterrizaje 9+3', 'ater']];
-const CF_B27 = [['tot', 'PPTO 2027', 'ppto'], ['pase', 'Pase de año 2026 → PPTO 2027', 'real'], ['b27', 'Obras inician y fin 2027 · búsqueda', 'fut'], ['b28', 'Obras inician 2027 y fin 2028 · búsqueda', 'fut2']];
-const CF_BLBL = { pase: 'Pase de año 2026 → 2027 (aprobadas, en curso)', b27: 'Búsqueda · inician y finalizan 2027', b28: 'Búsqueda · inician 2027 y finalizan 2028' };
+const CF_B27 = [['tot', 'PPTO 2027', 'ppto'], ['pase', 'Pase de año 2026 → PPTO 2027', 'real'], ['b27', 'Obras inician y fin 2027 · búsqueda', 'fut'], ['b28', 'Obras inician 2027 y fin 2028 · búsqueda', 'fut2'], ['aj', 'Ajustes', 'var']];
+const CF_BLBL = { pase: 'Pase de año 2026 → 2027 (aprobadas, en curso)', b27: 'Búsqueda · inician y finalizan 2027', b28: 'Búsqueda · inician 2027 y finalizan 2028', aj: 'Ajuste (SL 9999…)' };
 const CF_GRP = [['org', 'TOTAL ORGÁNICO'], ['inorg', 'TOTAL INORGÁNICO'], ['reop', 'TOTAL REOPENING']];
 const CrecF = {
   id: 'cfarma', name: 'Crecimiento Farmacity', blurb: 'PPTO 2026 y 9+3 · PPTO 2027 por pase de año y búsquedas · obras por local',
   kind(page){ return page.split('|')[1] || 'res'; },
+  hasAj(){ const cf = this.cf(); return !!(cf && cf.obras.some(x => x.b === 'aj' && Math.abs(x.tot) >= 1e-9)); },
   views(page){
+    const V = this._views(page);
+    if (!this.hasAj()) return V;
+    // con ajustes (SL 9999…): la columna Ajustes va al lado de las búsquedas, en todas las vistas
+    for (const k in V) V[k].cols = V[k].cols.flatMap(c => { const m = /^b28(_[a-z]+)$/.exec(c); return m && m[1] !== '_u' ? [c, 'aj' + m[1]] : [c]; }); // $/obra no tiene sentido en un ajuste
+    return V;
+  },
+  _views(page){
     const a = k => [k + '_m', k + '_n', k + '_u'];
     if (this.kind(page) === 'evo') return { completo: { label: 'Texto', cols: [] } };
     if (this.kind(page) === 'cant'){
@@ -3905,7 +3914,7 @@ const CrecF = {
     if (!cf) return Object.assign(base, { title: 'Crecimiento Farmacity', sub: 'Falta el libro "PPTO 2027 - CAPEX - Crecimiento Farma" en la carpeta conectada', note: 'Conectá la carpeta (o arrastrá el archivo) y tocá Actualizar.', rows: [], kpis: [] });
     const cells = (vals) => { const out = {}; cols.forEach(c => { if (c.kind === 'gap') return; if (c.k === 'var_p'){ out[c.k] = vals.tot && vals.fc ? fVar(vr(vals.tot[0], vals.fc[0])) : { t: '–', cls: 'na' }; return; } const [b, q] = c.k.split('_'), v = vals[b]; out[c.k] = v ? this.fmtTrip(v)[q] : { t: '', cls: 'na' }; }); return out; };
     base.blockSep = true; base.tableCls = 'cfx';
-    const agg = L => { const v = {}; ['tot', 'pase', 'b27', 'b28'].forEach(b => { const S = b === 'tot' ? L.filter(x => x.b) : L.filter(x => x.b === b); const m = S.reduce((a, x) => a + x.tot, 0), n = S.reduce((a, x) => a + x.p27, 0); v[b] = [m, n, n ? m / n : 0]; }); return v; };
+    const agg = L => { const v = {}; ['tot', 'pase', 'b27', 'b28', 'aj'].forEach(b => { const S = b === 'tot' ? L.filter(x => x.b) : L.filter(x => x.b === b); const m = S.reduce((a, x) => a + x.tot, 0), n = S.reduce((a, x) => a + x.p27, 0); v[b] = [m, n, n ? m / n : 0]; }); return v; };
     if (k === 'evo'){
       // slide de texto: bloques editables para contar cómo evolucionaron las obras presupuestadas
       const c26 = lab => cf.c26.find(r => E.norm(r.label) === E.norm(lab)) || null, T = c26('TOTAL CRECIMIENTO'), O = cf.obras;
@@ -3920,7 +3929,7 @@ const CrecF = {
       const O = cf.obras, c26 = lab => cf.c26.find(r => E.norm(r.label) === E.norm(lab)) || null;
       const c26L = l => cf.c26.find(r => !/^total/.test(E.norm(r.label)) && (E.cfLineOf(r.label) || {}).label === l.label) || null;
       const hasQ = cf.c26.some(r => r.q);
-      const K26 = ['p26', 'ap25', 'b2626', 'b2627', 'real', 'fc'], K27 = ['tot', 'pase', 'b27', 'b28', 'dq'];
+      const K26 = ['p26', 'ap25', 'b2626', 'b2627', 'real', 'fc'], K27 = ['tot', 'pase', 'b27', 'b28', 'aj', 'dq'];
       const qAvail = new Set(hasQ ? Object.keys((cf.c26.find(r => r.q) || {}).q || {}) : []);
       const sel = this.colDefs(page).filter(c => st.cols.has(c.k) && (!c.k.endsWith('_q') || !K26.includes(c.k.split('_')[0]) || qAvail.has(c.k.split('_')[0])) && (c.k !== 'dq' || qAvail.has('fc')) && (K27.includes(c.k.split('_')[0]) || cf.c26.some(r => r.v[c.k.split('_')[0]])));
       const colsA = gapped(sel.filter(c => K26.includes(c.k.split('_')[0])), 'a'), colsB = gapped(sel.filter(c => K27.includes(c.k.split('_')[0])), 'b');
@@ -3928,7 +3937,7 @@ const CrecF = {
       const nDif = v => v == null || !isFinite(v) ? { t: '–', cls: 'na' } : Math.abs(v) < 0.5 ? { t: '0', cls: 'na' } : { t: (v > 0 ? '+' : '−') + nf(0).format(Math.abs(v)), cls: v > 0 ? 'pos' : 'neg' };
       // locales 2027: SL distintos con PPTO 2027 distinto de cero (sin SL: cada obra cuenta como un local)
       const locs = L => { const m = new Map(); L.forEach((x, i) => { const key = String(x.sl || '').trim() || '#' + (x.fila || i); m.set(key, (m.get(key) || 0) + (x.tot || 0)); }); return [...m.values()].filter(v => v >= 1e-9).length; }; // los ajustes en negativo (p. ej. SL 999999) no son locales
-      const q27 = L => ({ tot: locs(L), pase: locs(L.filter(x => x.b === 'pase')), b27: locs(L.filter(x => x.b === 'b27')), b28: locs(L.filter(x => x.b === 'b28')) });
+      const q27 = L => ({ tot: locs(L), pase: locs(L.filter(x => x.b === 'pase')), b27: locs(L.filter(x => x.b === 'b27')), b28: locs(L.filter(x => x.b === 'b28')), aj: locs(L.filter(x => x.b === 'aj')) });
       // q = locales; q.$v = montos y equivalencias ($, # obras, $/obra) del mismo renglón
       const cellsFor = (C, q) => { const out = {}, V = q.$v || {}; C.forEach(c => { if (c.kind === 'gap') return; if (c.k === 'dq'){ out.dq = q.fc != null && q.tot != null ? nDif(q.tot - q.fc) : { t: '–', cls: 'na' }; return; } const [b, s] = c.k.split('_'); out[c.k] = s === 'q' ? nInt(q[b]) : V[b] ? this.fmtTrip(V[b])[s] : { t: '', cls: 'na' }; }); return out; };
       const FL = this.fcLines(cf), tri = v => v ? [v[0], v[1], v[1] ? v[0] / v[1] : 0] : null;
@@ -3966,7 +3975,7 @@ const CrecF = {
       const FL = this.fcLines(cf), O = cf.obras, c26 = lab => cf.c26.find(r => E.norm(r.label) === E.norm(lab)) || null;
       const c26L = l => cf.c26.find(r => !/^total/.test(E.norm(r.label)) && (E.cfLineOf(r.label) || {}).label === l.label) || null;
       const tri = v => v ? [v[0], v[1], v[1] ? v[0] / v[1] : 0] : null;
-      const K26 = ['p26', 'ap25', 'b2626', 'b2627', 'fc'], K27 = ['tot', 'pase', 'b27', 'b28', 'var'];
+      const K26 = ['p26', 'ap25', 'b2626', 'b2627', 'fc'], K27 = ['tot', 'pase', 'b27', 'b28', 'aj', 'var'];
       const sel = this.colDefs(page).filter(c => st.cols.has(c.k));
       const colsA = gapped(sel.filter(c => K26.includes(c.k.split('_')[0])), 'a'), colsB = gapped(sel.filter(c => K27.includes(c.k.split('_')[0])), 'b');
       const cellsFor = (C, vals) => { const out = {}; C.forEach(c => { if (c.kind === 'gap') return; if (c.k === 'var_p'){ out[c.k] = vals.tot && vals.fc ? fVar(vr(vals.tot[0], vals.fc[0])) : { t: '–', cls: 'na' }; return; } const [bb, q] = c.k.split('_'), v = vals[bb]; out[c.k] = v ? this.fmtTrip(v)[q] : { t: '', cls: 'na' }; }); return out; };
@@ -3995,7 +4004,7 @@ const CrecF = {
       const A = agg(O), T = c26('TOTAL CRECIMIENTO'), fcT = T && T.v.fc ? (T.v.fc || [])[0] : null, d = fcT ? fVar(vr(A.tot[0], fcT)) : null;
       base.tableCls = 'cfx'; base.stack = stack; base.cols = colsA.concat(colsB);
       return Object.assign(base, { title: 'Crecimiento Farmacity · 2026 y 2027', sub: `En ${unitLbl()} · orgánico, inorgánico y reopening (▸ abre los modelos)`,
-        note: '2026 de la hoja CUADRO (9+3 por modelo desde ANALISIS). 2027 de ANALISIS: pase de año = EN CURSO, búsquedas = estado N/A (SL que empiezan con 2 y ajustes). # obras 2027 = Σ % 2027 PROY.',
+        note: '2026 de la hoja CUADRO (9+3 por modelo desde ANALISIS). 2027 de ANALISIS: pase de año = EN CURSO, búsquedas = SL que empiezan con 2; ajustes = SL 9999…. # obras 2027 = Σ % 2027 PROY.',
         rows, kpis: [T ? { k: 'Aterrizaje 9+3', tone: 'ater', plain: true, v: '$' + fAmt(fcT || 0).t + unitShort(), d: 'PPTO 2026 $' + fAmt((T.v.p26 || [])[0]).t + unitShort() } : null,
           { k: 'PPTO 2027', v: '$' + fAmt(A.tot[0]).t + unitShort(), d: (d && d.t ? d.t + ' vs 9+3 · ' : '') + nf(1).format(A.tot[1]) + ' obras', plain: true, hero: true, tone: 'ppto' }].filter(Boolean) });
     }
@@ -4032,7 +4041,7 @@ const CrecF = {
     rows.push({ spacer: true }, { label: 'TOTAL CRECIMIENTO', style: 'total', cells: cells(T), drill: { title: 'Crecimiento Farmacity 2027', sls: this.sls(O.filter(x => x.tot)) } });
     const busq = T.b27[0] + T.b28[0];
     return Object.assign(base, { title: 'Crecimiento Farmacity · PPTO 2027', sub: `En ${unitLbl()} · pase de año de obras aprobadas y obras en búsqueda · # obras = proporción que se ejecuta en 2027`,
-      note: 'Fuente: hoja ANALISIS. $ = TOTAL 2027 (col. BB); # obras = Σ % 2027 PROY; $/obra = $ ÷ # obras. Pase de año = obras EN CURSO con monto 2027. Búsquedas = estado N/A (SL que empiezan con 2 y ajustes): 100% en 2027, o con más de 1% en 2028; los ajustes pueden ir en negativo.',
+      note: 'Fuente: hoja ANALISIS. $ = TOTAL 2027 (col. BB); # obras = Σ % 2027 PROY; $/obra = $ ÷ # obras. Pase de año = obras EN CURSO con monto 2027. Búsquedas = SL que empiezan con 2, estado N/A: 100% en 2027, o con más de 1% en 2028. Ajustes = SL que empiezan con 9999.',
       rows, kpis: [{ k: 'PPTO 2027', v: '$' + fAmt(T.tot[0]).t + unitShort(), d: nf(1).format(T.tot[1]) + ' obras', plain: true, hero: true, tone: 'ppto' },
         { k: 'Pase de año · búsqueda', tone: 'ater', plain: true, v: '$' + fAmt(T.pase[0]).t + ' · $' + fAmt(busq).t, d: (T.tot[0] ? nf(0).format(T.pase[0] / T.tot[0] * 100) : '0') + '% ya aprobado' }] });
   },
@@ -4071,13 +4080,14 @@ const CrecF = {
         });
         if (!agg && difs.length > 25) L.push(`… y ${difs.length - 25} SL más`);
       }
-      if (Math.abs(fut - sumB('b27') - sumB('b28')) > 0.01) L.push(`Búsquedas ${f2(sumB('b27') + sumB('b28'))} vs PPTO27 sin aprobación ${f2(fut)} · dif. ${f2(sumB('b27') + sumB('b28') - fut)}`);
+      const bq = sumB('b27') + sumB('b28') + sumB('aj'), ajT = sumB('aj') ? ' (incluye ajustes ' + f2(sumB('aj')) + ')' : '';
+      if (Math.abs(fut - bq) > 0.01) L.push(`Búsquedas ${f2(bq)}${ajT} vs PPTO27 sin aprobación ${f2(fut)} · dif. ${f2(bq - fut)}`);
       out.push({ label: 'Cruce con PPTO27 · Crecimiento Brick Farmacity', ok: !L.length, count: L.filter(x => /^(Pase de año|Búsquedas)/.test(x)).length, detail: L, okTxt: `cruza: en curso ${f2(cur)} · sin aprobación ${f2(fut)}` });
     }
     const t = cf.c26.find(r => /^total crecimiento/.test(E.norm(r.label)));
     if (t){ const s = cf.c26.filter(r => !/^total/.test(E.norm(r.label))).reduce((a, r) => a + (r.v.p26 || [])[0], 0);
       out.push({ label: 'CUADRO 2026: modelos = TOTAL CRECIMIENTO', ok: Math.abs(s - (t.v.p26 || [])[0]) <= 0.01, warn: true, count: 1, detail: [`Suma de modelos ${f2(s)} vs total ${f2((t.v.p26 || [])[0])}`], okTxt: 'cruza: ' + f2(s) }); }
-    const map = { pase: /pase de a.o a 2027/i, b27: /inicio y fin 2027/i, b28: /2028/ }, mm = O.filter(x => x.b && x.clas && !map[x.b].test(x.clas));
+    const map = { pase: /pase de a.o a 2027/i, b27: /inicio y fin 2027/i, b28: /2028/, aj: /./ }, mm = O.filter(x => x.b && x.clas && !map[x.b].test(x.clas));
     out.push({ label: 'Bloque vs columna CLASIFICA de ANALISIS', ok: true, warn: true, info: true, count: mm.length, detail: mm.map(x => `${x.sl} ${x.nom}: ${CF_BLBL[x.b]} · CLASIFICA "${x.clas}"`), okTxt: mm.length ? mm.length + ' obras con CLASIFICA distinta (informativo)' : 'coinciden con CLASIFICA' });
     return out;
   }
@@ -6254,7 +6264,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="10/12/2026 10:28";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="10/12/2026 10:31";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
