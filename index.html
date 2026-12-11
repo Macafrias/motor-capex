@@ -803,7 +803,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 10/12/2026 10:31</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 11/12/2026 11:36</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +827,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 10/12/2026 10:31</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 11/12/2026 11:36</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -5599,6 +5599,7 @@ function renderDrill(){
   el.innerHTML = `<div class="drawer-head"><h2>${esc(d.title)}</h2><span class="muted">${sls.length} SL · montos en ${unitLbl()}${noSl.length ? ' · ' + noSl.map(v => esc(v.short || v.name)).join(', ') + ': versión a nivel cuadro, sin detalle por SL' : ''}</span>
       ${canGroup ? `<div class="seg drseg"><button type="button" data-dg="1" aria-pressed="${grouped}">Por jerarquía</button><button type="button" data-dg="0" aria-pressed="${!grouped}">Todos los SL</button></div>` : ''}
       ${grouped ? `<button class="btn" type="button" id="drAll">${allOpen ? 'Cerrar todas' : 'Abrir todas'}</button>` : ''}
+      ${sls.length ? `<button class="btn" type="button" id="drXls" title="Descargar este detalle en Excel, con formato">⤓ Excel</button>` : ''}
       <button class="btn${pres ? ' dr-back' : ''}" type="button" id="drClose">${pres ? '← Volver a la slide' : 'Cerrar'}</button></div>
     ${sls.length ? `<div class="tscroll"><table class="dt"><thead><tr><th>SL</th><th>Nombre</th><th>Jerarquización</th><th>Tipo</th><th class="n">Real 2025</th><th class="n">PPTO 2026</th><th class="n">Real 2026</th><th class="n">FCTS 2026</th><th class="n">PPTO 2027</th><th class="n">Var. % vs FCTS</th>${VSL.map(v => `<th class="n vcol">PPTO 27 · ${esc(v.short || v.name)}</th><th class="n">Δ vs ${esc(v.short || v.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>` : '<p class="empty">Sin SL asociados.</p>'}`;
   $('#drClose').onclick = () => pres ? presDrillClose() : (state.drill = null, el.hidden = true);
@@ -5608,8 +5609,114 @@ function renderDrill(){
     clearTimeout(el._st); el._st = setTimeout(() => el.classList.add('settled'), 900);
   }
   el.querySelectorAll('[data-dg]').forEach(b => b.onclick = () => { DRILL.group = b.dataset.dg === '1'; renderDrill(); });
+  const xb = $('#drXls'); if (xb) xb.onclick = () => exportDrillXlsx({ d, sls, groups, grouped, jer, VSL, noSl });
   const all = $('#drAll'); if (all) all.onclick = () => { groups.forEach(g => allOpen ? DRILL.open.delete(key(g.j)) : DRILL.open.add(key(g.j))); renderDrill(); };
   el.querySelectorAll('tr.dgrp').forEach(tr => tr.onclick = () => { const k = key(tr.dataset.j); DRILL.open.has(k) ? DRILL.open.delete(k) : DRILL.open.add(k); renderDrill(); });
+}
+
+
+/* ============ Excel con formato (escrito a mano con JSZip: SheetJS libre no guarda estilos) ============ */
+const XS = { // índices de estilo (cellXfs)
+  def: 0, title: 1, sub: 2, hL: 3, hN: 4, hV: 5, t: 6, n: 7, p: 8, d: 9, tT: 10, tN: 11, tP: 12, tD: 13, gT: 14, gN: 15, gP: 16, gD: 17, tI: 18, vN: 19, gV: 20, tV: 21, note: 22
+};
+function xlsxStylesXml(dec){
+  const z = dec > 0 ? '.' + '0'.repeat(dec) : '';
+  const fmts = [[164, `#,##0${z};-#,##0${z};"–"`], [165, `+0.0%;-0.0%;"–"`], [166, `+#,##0${z};-#,##0${z};"–"`]];
+  const fonts = [
+    '<font><sz val="10"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="15"/><color rgb="FF2B2350"/><name val="Calibri"/></font>',
+    '<font><i/><sz val="10"/><color rgb="FF6B7390"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="10"/><color rgb="FF2B2350"/><name val="Calibri"/></font>',
+    '<font><sz val="10"/><color rgb="FF3E4A78"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="10"/><color rgb="FF3E4A78"/><name val="Calibri"/></font>'];
+  const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>', fill('3D3270'), fill('EDE8F7'), fill('F6F4FB'), fill('5A6B9A'), fill('F2F5FB')];
+  const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>',
+    '<border><left/><right/><top/><bottom style="thin"><color rgb="FFE4E7EF"/></bottom><diagonal/></border>',
+    '<border><left/><right/><top style="medium"><color rgb="FF3D3270"/></top><bottom style="medium"><color rgb="FF3D3270"/></bottom><diagonal/></border>',
+    '<border><left/><right/><top/><bottom style="thin"><color rgb="FFC9C2E3"/></bottom><diagonal/></border>'];
+  // [numFmt, font, fill, border, align]
+  const X = [[0,0,0,0,''], [0,1,0,0,''], [0,2,0,0,''], [0,3,2,0,'left'], [0,3,2,0,'right'], [0,3,5,0,'right'],
+    [0,0,0,1,'left'], [164,0,0,1,''], [165,0,0,1,''], [166,0,0,1,''],
+    [0,4,3,2,'left'], [164,4,3,2,''], [165,4,3,2,''], [166,4,3,2,''],
+    [0,4,4,3,'left'], [164,4,4,3,''], [165,4,4,3,''], [166,4,4,3,''],
+    [0,0,0,1,'indent'], [164,5,6,1,''], [164,6,4,3,''], [164,6,3,2,''], [0,2,0,0,'wrap']];
+  const xf = ([nf, f, fi, b, al]) => `<xf numFmtId="${nf}" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0"${nf ? ' applyNumberFormat="1"' : ''} applyFont="1"${fi ? ' applyFill="1"' : ''}${b ? ' applyBorder="1"' : ''}${al ? ' applyAlignment="1"' : ''}>${
+    al === 'left' ? '<alignment horizontal="left" vertical="center"/>' : al === 'right' ? '<alignment horizontal="right" vertical="center" wrapText="1"/>' : al === 'indent' ? '<alignment horizontal="left" indent="2"/>' : al === 'wrap' ? '<alignment wrapText="0"/>' : ''}</xf>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="${fmts.length}">${fmts.map(([i, c]) => `<numFmt numFmtId="${i}" formatCode="${c.replace(/"/g, '&quot;')}"/>`).join('')}</numFmts>
+<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${X.length}">${X.map(xf).join('')}</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+}
+/* S = { name, widths:[], rows:[{ cells:[{v, s}], ht, lvl, hidden }], freeze: fila, filter: 'A4:K4', merges: ['A1:K1'] } */
+async function xlsxStyled(S, dec){
+  if (!(await ensureLib('JSZip', LIBS.JSZip))) throw new Error('JSZip');
+  const xe = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const col = i => { let s = ''; i++; while (i){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const rowsXml = S.rows.map((r, ri) => `<row r="${ri + 1}"${r.ht ? ` ht="${r.ht}" customHeight="1"` : ''}${r.lvl ? ` outlineLevel="${r.lvl}"` : ''}>${(r.cells || []).map((c, ci) => {
+    if (!c) return ''; const ref = col(ci) + (ri + 1), st = c.s ? ` s="${c.s}"` : '';
+    if (c.v == null || c.v === '') return `<c r="${ref}"${st}/>`;
+    if (typeof c.v === 'number') return isFinite(c.v) ? `<c r="${ref}"${st}><v>${c.v}</v></c>` : `<c r="${ref}"${st}/>`;
+    return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xe(c.v)}</t></is></c>`; }).join('')}</row>`).join('');
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><outlinePr summaryBelow="0"/><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetViews><sheetView workbookViewId="0" showGridLines="0">${S.freeze ? `<pane xSplit="${S.freezeCol || 0}" ySplit="${S.freeze}" topLeftCell="${col(S.freezeCol || 0)}${S.freeze + 1}" activePane="bottomRight" state="frozen"/>` : ''}</sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/><cols>${S.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${rowsXml}</sheetData>${S.filter ? `<autoFilter ref="${S.filter}"/>` : ''}${S.merges && S.merges.length ? `<mergeCells count="${S.merges.length}">${S.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const name = xe(S.name.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31));
+  const z = new JSZip();
+  z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+  z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  z.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets>${S.filter ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${name.replace(/'/g, "''")}'!${S.filter.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName></definedNames>` : ''}</workbook>`);
+  z.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file('xl/styles.xml', xlsxStylesXml(dec));
+  z.file('xl/worksheets/sheet1.xml', sheet);
+  return z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+/* detalle por SL → Excel: mismo orden y agrupación que en pantalla; las jerarquías quedan como grupos plegables (+/−) */
+async function exportDrillXlsx({ d, sls, groups, grouped, jer, VSL, noSl }){
+  try{
+    const U = 1e6 * uDiv(), amt = v => (v || 0) / U, sum = (L, k) => L.reduce((a, s) => a + (s[k] || 0), 0);
+    const tipoTxt = s => { const t = E.norm(s.tipo); if (t === 'on going') return 'On going'; if (t === 'proyectos'){ const ep = E.estProy(E.norm(s.estado)); return ep === 'nuevo' || !ep ? 'Proy. nuevo' : ep === 'fin' ? 'Proy. finalizado' : ep === 'mand' ? 'Mandatorio' : 'Proy. en curso'; } return s.tipo || ''; };
+    const K = [['r25', 'Real 2025'], ['p26', 'PPTO 2026'], ['real26', 'Real 2026'], ['fc26', 'FCTS 2026'], ['p27', 'PPTO 2027']];
+    const verP = (L, v) => { const seen = new Set(); let t = 0; L.forEach(x => { const k = E.slKey(x.sl); if (seen.has(k)) return; seen.add(k); t += ((v.sls[k] || {}).p27 || 0) * 1e6; }); return t; };
+    const pct = (a, b) => b ? a / b - 1 : null;
+    const nums = (L, kind) => { const st = kind === 'tot' ? [XS.tN, XS.tP, XS.tD, XS.tV] : kind === 'grp' ? [XS.gN, XS.gP, XS.gD, XS.gV] : [XS.n, XS.p, XS.d, XS.vN];
+      const p27 = sum(L, 'p27'), out = K.map(([k]) => ({ v: amt(sum(L, k)), s: st[0] }));
+      out.push({ v: pct(p27, sum(L, 'fc26')), s: st[1] });
+      VSL.forEach(v => { const a = verP(L, v); out.push({ v: amt(a), s: st[3] }, { v: amt(p27 - a), s: st[2] }); });
+      return out; };
+    const head = ['SL', 'Nombre', 'Jerarquización', 'Tipo'].map(t => ({ v: t, s: XS.hL })).concat(K.map(([, l]) => ({ v: l, s: XS.hN })), [{ v: 'Var. % vs FCTS', s: XS.hN }],
+      VSL.flatMap(v => [{ v: 'PPTO 27 · ' + (v.short || v.name), s: XS.hV }, { v: 'Δ vs ' + (v.short || v.name), s: XS.hV }]));
+    const nc = head.length, last = String.fromCharCode(64 + Math.min(nc, 26));
+    const p = state.ds.params || {}, fecha = new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const rows = [
+      { cells: [{ v: d.title, s: XS.title }], ht: 24 },
+      { cells: [{ v: `${sls.length} SL · montos en ${unitLbl()} · real acumulado a ${mesTxt()} · PPTO CAPEX ${p.anioPpto || 2027} · ${fecha}${tipoAll() ? '' : ' · ' + tipoLabel()}`, s: XS.sub }] },
+      { cells: [] },
+      { cells: head, ht: 30 }
+    ];
+    const blank = s => [{ v: '', s }, { v: '', s }, { v: '', s }];
+    const slRow = (s, ind) => ({ lvl: ind ? 1 : 0, cells: [{ v: String(s.sl == null ? '' : s.sl), s: ind ? XS.tI : XS.t }, { v: s.nom || '', s: XS.t }, { v: jer(s), s: XS.t }, { v: tipoTxt(s), s: XS.t }].concat(nums([s], 'sl')) });
+    rows.push({ cells: [{ v: `Total ${sls.length} SL${grouped ? ' · ' + groups.length + ' jerarquías' : ''}`, s: XS.tT }].concat(blank(XS.tT), nums(sls, 'tot')) });
+    if (grouped) groups.forEach(g => {
+      rows.push({ cells: [{ v: g.j + '  ·  ' + g.L.length + ' SL', s: XS.gT }, { v: '', s: XS.gT }, { v: '', s: XS.gT }, { v: '', s: XS.gT }].concat(nums(g.L, 'grp')) });
+      g.L.forEach(s => rows.push(slRow(s, true)));
+    });
+    else sls.forEach(s => rows.push(slRow(s, false)));
+    const notes = ['Montos en ' + unitLbl() + '. Var. % = PPTO 2027 vs FCTS 2026 (aterrizaje).'];
+    if (VSL.length) notes.push('Versiones: PPTO 2027 guardado en cada versión, por SL; Δ = PPTO 2027 actual − versión.');
+    if (noSl.length) notes.push(noSl.map(v => v.short || v.name).join(', ') + ': versión a nivel cuadro, sin detalle por SL (no se incluye).');
+    if (grouped) notes.push('Usá los botones 1 / 2 a la izquierda para plegar o abrir todas las jerarquías.');
+    rows.push({ cells: [] }); notes.forEach(t => rows.push({ cells: [{ v: t, s: XS.note }] }));
+    const S = { name: d.title, rows, freeze: 4, freezeCol: 2, filter: grouped ? null : `A4:${last}4`, merges: [`A1:${last}1`, `A2:${last}2`],
+      widths: [16, 46, 34, 15].concat(K.map(() => 13), [12], VSL.flatMap(() => [15, 14])) };
+    const blob = await xlsxStyled(S, uDec());
+    await saveFile(`${slug(d.title)}_detalle_SL_${stamp()}.xlsx`, blob);
+  }catch(e){ console.error(e); toast('No se pudo armar el Excel del detalle.'); }
 }
 
 /* ============ carga de archivos ============ */
@@ -6264,7 +6371,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="10/12/2026 10:31";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="11/12/2026 11:36";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
