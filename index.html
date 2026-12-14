@@ -407,6 +407,10 @@ table.ct{font-family:var(--f-light);color:var(--ink)}
 /* renovación de oficinas: renglón por oficina con obras en texto */
 .ct tr.ofi td{border-top:1px solid #E3E6EE;padding-top:7px;padding-bottom:7px}
 .ct tr.ofi td.lbl{font-family:var(--f-display);font-weight:600;color:var(--navy);background:#F6F7FA;white-space:nowrap}
+.ct tbody tr td.rtx{cursor:text;outline:none;border-radius:4px;transition:background .15s}
+.ct tbody tr td.rtx:hover{background:#F6F4FB}
+.ct tbody tr td.rtx:focus{background:#FFFDF3;box-shadow:inset 0 0 0 1.5px #C9B98A}
+.ct tbody tr td.rtx:empty::before{content:attr(data-ph);color:#B4B9C9;font-style:italic}
 .ct tbody tr td.note{text-align:left;font-family:var(--f-light);font-weight:400;font-size:11.5px;color:#5E6680;white-space:normal;min-width:380px;max-width:470px;line-height:1.3}
 .ct tr[data-i] .chev{cursor:pointer}
 .ct tr.group .chev,.ct tr.masterplan .chev{color:var(--navy)}
@@ -803,7 +807,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 11/12/2026 11:36</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 14/12/2026 11:50</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -827,7 +831,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 11/12/2026 11:36</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 14/12/2026 11:50</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -2100,19 +2104,40 @@ const GEN_PRESETS = [
 ];
 GEN_PRESETS.forEach(P => { if (P.relabelFrom){ const B = GEN_PRESETS.find(x => x.id === P.relabelFrom); ['relabel','gtone','strong'].forEach(k => { if (P[k] == null) P[k] = B[k]; }); } });
 const presetOf = page => { const id = String(page || '').split('|')[1]; return GEN_PRESETS.find(p => p.id === id) || null; };
+/* slide de recorte: qué se deja de hacer con el −X % sobre la versión base del objetivo (p. ej. 11.11) */
+const REC_KEY = 'general|recorte';
+const REC_COLS = [
+  { k: 'R_BASE', label: 'PPTO 27 versión base', grp: 'Recorte' }, { k: 'R_OBJ', label: 'Objetivo', grp: 'Recorte' },
+  { k: 'R_LOG', label: 'Recorte logrado', grp: 'Recorte' }, { k: 'R_PCT', label: '% recortado', grp: 'Recorte' },
+  { k: 'R_FALTA', label: 'Falta recortar', grp: 'Recorte' }, { k: 'R_TXT', label: 'Qué se deja de hacer', grp: 'Texto' }];
+const REC_VIEWS = {
+  rec: { label: 'Recorte', cols: ['R_BASE', 'R_OBJ', 'P27', 'R_LOG', 'R_FALTA', 'R_TXT'] },
+  rec2: { label: 'Recorte con %', cols: ['R_BASE', 'R_OBJ', 'P27', 'R_LOG', 'R_PCT', 'R_FALTA', 'R_TXT'] },
+  rec3: { label: 'Con aterrizaje', cols: ['A93', 'R_BASE', 'R_OBJ', 'P27', 'R_LOG', 'R_FALTA', 'R_TXT'] },
+  txt: { label: 'Solo texto', cols: ['R_BASE', 'P27', 'R_TXT'] }
+};
 const General = {
-  id: 'general', name: 'Cuadro General CAPEX', blurb: 'Cuadros preestablecidos · personalizado',
+  id: 'general', name: 'Cuadro General CAPEX', blurb: 'Cuadros preestablecidos · recorte · personalizado',
   locked(page){ return !!presetOf(page); },
-  colState(page, o){ const P = presetOf(page); return P ? { view: 'preset', cols: new Set(P.cols) } : o; },
-  views: E.VIEWS,
-  colDefs(){ return E.COLS.filter(c => !/^(A102|V102)$/.test(c.k) || has102()).map(c => ({ k: c.k, label: c.k === 'RACU' ? 'Real acum. ' + mesCorto() : c.k === 'A102' ? 'Aterrizaje ' + atrLbl() : c.k === 'V102' ? 'vs ' + atrLbl() : c.label, grp: c.grp, src: c.src })); },
-  defaults(){ return { view: 'completo', cols: E.VIEWS.completo.cols.slice(), expand: Object.fromEntries(GROUPS.map(g => [g.id, true])), hideZero: true, cats: CATS.map(c => c[0]) }; },
-  pages(){ return GEN_PRESETS.map(P => ({ key: 'general|' + P.id, label: P.label })).concat([{ key: 'general', label: 'Personalizado' }]); },
+  colState(page, o){
+    const P = presetOf(page); if (P) return { view: 'preset', cols: new Set(P.cols) };
+    if (page !== REC_KEY) return o;
+    const bp = o.byPage || (o.byPage = {}), st = bp.rec || (bp.rec = { view: 'rec', cols: REC_VIEWS.rec.cols.slice() });
+    if (st.view !== 'custom' && REC_VIEWS[st.view]) st.cols = REC_VIEWS[st.view].cols.slice();
+    if (!(st.cols instanceof Set)) st.cols = new Set(st.cols);
+    return st;
+  },
+  views(page){ return page === REC_KEY ? REC_VIEWS : E.VIEWS; },
+  colDefs(page){ return (page === REC_KEY ? REC_COLS : []).concat(this.colDefsBase()); },
+  colDefsBase(){ return E.COLS.filter(c => !/^(A102|V102)$/.test(c.k) || has102()).map(c => ({ k: c.k, label: c.k === 'RACU' ? 'Real acum. ' + mesCorto() : c.k === 'A102' ? 'Aterrizaje ' + atrLbl() : c.k === 'V102' ? 'vs ' + atrLbl() : c.label, grp: c.grp, src: c.src })); },
+  defaults(){ return { view: 'completo', cols: E.VIEWS.completo.cols.slice(), expand: Object.fromEntries(GROUPS.map(g => [g.id, true])), hideZero: true, cats: CATS.map(c => c[0]), byPage: {} }; },
+  pages(){ return GEN_PRESETS.map(P => ({ key: 'general|' + P.id, label: P.label })).concat([{ key: REC_KEY, label: 'Recorte · qué se deja de hacer' }, { key: 'general', label: 'Personalizado' }]); },
   presetOpts(P){
     const cats = P.cats || CATS.map(c => c[0]);
     return { view: P.view || 'preset', cols: new Set(P.cols), expand: Object.fromEntries(GROUPS.map(g => [g.id, P.open === 'all' || (Array.isArray(P.open) && P.open.includes(g.id))])), hideZero: P.hideZero !== false, cats };
   },
   build(page, o){
+    if (page === REC_KEY) return this.buildRec(page, o);
     const P = presetOf(page);
     if (!P) return this.buildCore(page, o);
     const tm = this.buildCore(page, this.presetOpts(P));
@@ -2131,8 +2156,50 @@ const General = {
       <div class="field"><span class="lab">Aperturas visibles</span><div class="chips" data-opt="expand">${GROUPS.map(g => `<button type="button" data-g="${g.id}" aria-pressed="${!!o.expand[g.id]}">${g.label}</button>`).join('')}</div></div>
       <div class="field"><label class="tg" for="gZero"><input type="checkbox" id="gZero" data-opt="hideZero" ${o.hideZero ? 'checked' : ''}>Ocultar aperturas en cero</label></div>`;
   },
+  buildRec(page, o){
+    const st = this.colState(page, o), v = objBase(), pct = Math.max(0, Math.min(100, +state.obj.pct || 0)), f = 1 - pct / 100;
+    const ek = new Set(E.COLS.map(c => c.k)), sel = [...st.cols];
+    const tm = this.buildCore(page, { view: 'custom', cols: new Set(sel.filter(k => ek.has(k))), expand: Object.fromEntries(GROUPS.map(g => [g.id, true])), hideZero: true, cats: CATS.map(c => c[0]) });
+    tm._ver = tm._obj = true; // las columnas de versión y objetivo ya están en esta slide
+    const nm = v ? (v.short || v.name) : 'versión base', grp = 'Recorte −' + pct + '% s/ ' + nm;
+    const T = this.colDefs(page).reduce((m, c) => (m[c.k] = c, m), {});
+    const mk = k => k === 'R_TXT' ? { k, label: 'Qué se deja de hacer', grp: null, kind: 'note', tone: 'aux' }
+      : k === 'R_BASE' ? { k, label: 'PPTO 27 · ' + nm, grp, kind: 'amt', tone: 'aux' }
+      : k === 'R_OBJ' ? { k, label: 'Objetivo −' + pct + '%', grp, kind: 'amt', tone: 'ppto', strong: true }
+      : k === 'R_LOG' ? { k, label: 'Recorte logrado', grp, kind: 'delta', tone: 'var', strong: true }
+      : k === 'R_PCT' ? { k, label: '% recortado', grp, kind: 'var', tone: 'var' }
+      : k === 'R_FALTA' ? { k, label: 'Falta recortar', grp, kind: 'delta', tone: 'var' } : null;
+    // orden: columnas del cuadro (sin PPTO 2027) · versión base · objetivo · PPTO 27 hoy · recorte · falta · texto
+    const before = tm.cols.filter(c => c.k !== 'P27'), p27 = tm.cols.find(c => c.k === 'P27');
+    const R = k => st.cols.has(k) ? [mk(k)] : [];
+    tm.cols = before.concat(R('R_BASE'), R('R_OBJ'), p27 ? [Object.assign({}, p27, { grp, label: 'PPTO 27 hoy', hero: true })] : [], R('R_LOG'), R('R_PCT'), R('R_FALTA'), R('R_TXT'));
+    const tx = ((state.texts[page] || {}).rtx) || {};
+    let K = null;
+    tm.rows.forEach(r => {
+      if (!r.cells || r.spacer) return;
+      if (st.cols.has('R_TXT')) r.cells.R_TXT = { t: tx[r.gid] || '', cls: 'note', edit: r.gid };
+      const b = v ? verValue(v, r) : null, cur = curValue(r);
+      if (b == null){ ['R_BASE', 'R_OBJ', 'R_LOG', 'R_PCT', 'R_FALTA'].forEach(k => r.cells[k] = { t: '', cls: '' }); return; }
+      const o = b * f, d = cur == null ? null : b - cur, fl = cur == null ? null : cur - o;
+      r.cells.R_BASE = fAmt(b); r.cells.R_OBJ = fAmt(o);
+      r.cells.R_LOG = d == null || Math.abs(d) < 0.005 ? { t: '–', cls: 'na' } : Object.assign(fAmt(d), { cls: d > 0 ? 'vp' : 'vn' });
+      r.cells.R_PCT = d == null || !b || Math.abs(d) < 0.005 ? { t: '–', cls: 'na' } : { t: (d > 0 ? '−' : '+') + nf(state.pctDec).format(Math.abs(d / b) * 100) + '%', cls: d > 0 ? 'vp' : 'vn' };
+      r.cells.R_FALTA = fl == null ? { t: '', cls: '' } : Math.abs(fl) < 0.005 ? { t: '✓', cls: 'na' } : fl > 0 ? Object.assign(fAmt(fl), { cls: 'vn' }) : { t: '+' + fAmt(-fl).t, cls: 'vp' };
+      if (r.gid === 'TCT') K = { b, o, cur, d, fl };
+    });
+    tm.title = 'Recorte ' + pct + '% · qué se deja de hacer';
+    tm.sub = `En ${unitLbl()} · PPTO 2027 hoy contra «${v ? v.name : '—'}» · objetivo −${pct}% línea por línea`;
+    tm.note = v ? `Objetivo = «${v.name}» × ${nf(0).format(f * 100)}%. Recorte logrado = «${nm}» − PPTO 2027 hoy. Falta recortar = PPTO 2027 hoy − objetivo (en verde, lo que ya quedó por debajo). La versión base y el % se eligen en Versiones → Objetivo de recorte.`
+      : 'Para ver el recorte, guardá la versión base (p. ej. 11.11) en Versiones y elegila en "Objetivo de recorte".';
+    const mny = x => { const t = fAmt(x).t; return '$' + (t === '–' ? '0' : t) + unitShort(); };
+    if (K) tm.kpis = [
+      { k: 'Objetivo −' + pct + '% s/ ' + nm, tone: 'ppto', hero: true, v: mny(K.o), d: 'PPTO 27 ' + nm + ': ' + mny(K.b), plain: true },
+      { k: K.fl > 0.005 ? 'Falta recortar' : 'Objetivo alcanzado', tone: K.fl > 0.005 ? 'ater' : 'ppto', plain: true, v: mny(Math.abs(K.fl)), d: 'recortado: ' + mny(K.d) + (K.b ? ' (' + nf(1).format(K.d / K.b * 100) + '%)' : '') }];
+    else tm.kpis = [];
+    return tm;
+  },
   buildCore(page, o){
-    const res = state.res; let defs = this.colDefs().filter(c => o.cols.has(c.k));
+    const res = state.res; let defs = this.colDefsBase().filter(c => o.cols.has(c.k));
     // vista "Por tipo": cada bloque (on going / proyectos on going / futuros / total) con su PPTO 2026, aterrizaje 9+3 y PPTO 2027
     if (o.view !== 'custom') o._tipo = o.view === 'tipo';
     const byType = !!o._tipo;
@@ -4370,7 +4437,8 @@ function optsOf(c){
   if (!o){ o = d; state.opts[c.id] = o; }
   if (c.id === 'itog' && !o.ecomV){ if (o.parts && !o.parts.includes('ECOM')) o.parts.push('ECOM'); o.ecomV = 1; }
   for (const k in d) if (o[k] == null) o[k] = d[k];
-  if (o.view && o.view !== 'custom' && c.views[o.view]) o.cols = new Set(c.views[o.view].cols);
+  if (o.view && o.view !== 'custom' && typeof c.views !== 'function' && c.views[o.view]) o.cols = new Set(c.views[o.view].cols);
+  if (c === General && o.view && o.view !== 'custom' && E.VIEWS[o.view]) o.cols = new Set(E.VIEWS[o.view].cols);
   if (!(o.cols instanceof Set)) o.cols = new Set(o.cols);
   return o;
 }
@@ -4427,6 +4495,7 @@ function oneTable(tm, rowsIn){
       if (tm.blockSep && c.sepl) cls += ' gs';
       if (tm.blockSep && c._ge) cls += ' ge';
       const ar = (f.arrow && state.sem) ? `<span class="ar">${f.up ? '▲' : '▼'}</span>` : '';
+      if (f.edit != null && !SHARE){ b += `<td class="${cls.trim()} rtx" contenteditable="true" spellcheck="true" data-rtx="${esc(f.edit)}" data-ph="Qué se deja de hacer…">${esc(f.t)}</td>`; return; }
       b += `<td class="${cls.trim()}">${ar}${esc(f.t)}</td>`;
     });
     b += '</tr>';
@@ -5881,7 +5950,17 @@ $('#optDec').onchange = e => { state.dec = +e.target.value; persist(); renderSli
     persist(); txtTouch(key); renderSlide();
   });
 });
+// texto por línea (slide de recorte): se guarda al salir de la celda y viaja en "Aurea - textos.json"
+$('#sFit').addEventListener('keydown', e => { const td = e.target.closest('[data-rtx]'); if (td && e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); td.blur(); } });
+$('#sFit').addEventListener('focusout', e => {
+  const td = e.target.closest('[data-rtx]'); if (!td) return;
+  const key = state.page, o = state.texts[key] || (state.texts[key] = {}), m = o.rtx || (o.rtx = {}), t = td.innerText.replace(/\u00a0/g, ' ').trim();
+  if ((m[td.dataset.rtx] || '') === t) return;
+  if (t) m[td.dataset.rtx] = t; else delete m[td.dataset.rtx];
+  persist(); txtTouch(key); fitTable();
+});
 $('#sFit').onclick = e => {
+  if (e.target.closest('[data-rtx]')) return;
   const tr = e.target.closest('tr[data-i]'); if (!tr || !TM) return;
   const r = TM.rows[+tr.dataset.i]; if (!r) return;
   if (PRES.on && (r.zoom || r.expandId)) presSnap();
@@ -6371,7 +6450,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="11/12/2026 11:36";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="14/12/2026 11:50";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
