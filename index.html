@@ -807,7 +807,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 15/12/2026 12:23</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 15/12/2026 12:28</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -831,7 +831,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 15/12/2026 12:23</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 15/12/2026 12:28</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -4701,7 +4701,8 @@ function copyExcelVersion(){
 let VER_DEL = null;
 function renderVerObj(){ try{ renderObj(); }catch(e){} }
 /* objetivo de recorte: X % menos sobre una versión (p. ej. −25 % sobre "Reunión 11.11"), línea por línea */
-function objBase(){ const vs = allVers(); return verById(state.obj.base) || vs[0] || null; }
+// si la versión elegida no está (o nunca se eligió), se prefiere una que diga 11.11 antes que la primera de la lista
+function objBase(){ const vs = allVers(); return verById(state.obj.base) || vs.slice().reverse().find(v => /11\s*[.\/-]\s*11/.test(v.name || '')) || vs[0] || null; }
 function addObjCols(tm, pg){
   const v = objBase(); if (!v || !tm.cols || !tm.rows || (pg && pg.cuadro === Ctl)) return;
   const pct = Math.max(0, Math.min(100, +state.obj.pct || 0)), f = 1 - pct / 100, nm = v.short || v.name;
@@ -4737,7 +4738,7 @@ function renderObj(){
 $('#objOn').onchange = e => { state.obj.on = e.target.checked; if (state.obj.on && !state.obj.base && objBase()) state.obj.base = objBase().id; persist(); renderObj(); renderSlide(); };
 // versión base y % del objetivo se comparten en "Aurea - versiones.json": quien conecte la carpeta ve el mismo recorte
 let OBJ_T = null;
-const objShare = () => { state.obj.ts = new Date().toISOString(); persist(); clearTimeout(OBJ_T); OBJ_T = setTimeout(() => writeSharedVers(false), 1500); };
+const objShare = () => { state.obj.ts = new Date().toISOString(); persist(); clearTimeout(OBJ_T); OBJ_T = setTimeout(() => writeSharedVers(true), 400); };
 $('#objPct').oninput = e => { const v = +e.target.value; if (!isFinite(v)) return; state.obj.pct = Math.max(0, Math.min(100, v)); objShare(); renderSlide(); };
 $('#objBase').onchange = e => { state.obj.base = e.target.value; objShare(); renderSlide(); };
 $('#objExp').onchange = e => { state.obj.exp = e.target.checked; persist(); };
@@ -5509,6 +5510,17 @@ function renderColGrid(){
 }
 function renderCuadroOpts(){
   const pg0 = currentPage(), c = pg0.cuadro;
+  if (pg0.key === REC_KEY){
+    // slide de recorte: la versión base y el % se eligen acá mismo (se comparten con quien conecte la carpeta)
+    const vs = allVers(), b = objBase();
+    $('#cuadroOpts').innerHTML = `<div class="field"><span class="lab">Comparar contra (versión base)</span>
+      <select id="recBase">${vs.length ? vs.map(v => `<option value="${esc(v.id)}"${b && b.id === v.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : '<option value="">(no hay versiones guardadas)</option>'}</select></div>
+      <div class="field"><span class="lab">Recorte objetivo</span><div style="display:flex;align-items:center;gap:6px"><input id="recPct" type="number" min="0" max="100" step="1" value="${esc(String(state.obj.pct))}" style="width:70px"> <span>%</span></div></div>
+      <p class="empty" style="font-size:11.5px;padding:0">${state.dir ? 'Lo que elijas acá se guarda en «' + esc(VFILE) + '» de la carpeta: quien la conecte ve el mismo recorte.' : 'Conectá la carpeta para que esta elección la vean los demás.'}</p>`;
+    $('#recBase').onchange = e => { state.obj.base = e.target.value; objShare(); renderObj(); renderSlide(); };
+    $('#recPct').onchange = e => { const v = +e.target.value; if (!isFinite(v)) return; state.obj.pct = Math.max(0, Math.min(100, v)); objShare(); renderObj(); renderSlide(); };
+    return;
+  }
   if (c.locked && c.locked(pg0.key)){ $('#cuadroOpts').innerHTML = ''; return; }
   $('#cuadroOpts').innerHTML = c.optsHtml(optsOf(c));
 }
@@ -6456,7 +6468,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="15/12/2026 12:23";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="15/12/2026 12:28";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
