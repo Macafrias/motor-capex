@@ -807,7 +807,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 14/12/2026 11:50</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 15/12/2026 12:23</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -831,7 +831,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 14/12/2026 11:50</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 15/12/2026 12:23</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -4521,6 +4521,9 @@ function mergeVers(j){
   SAVED_VERS = SAVED_VERS.filter(v => !gone.has(v.id)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   VER_GONE = [...gone];
   Object.entries(j.justificaciones || {}).forEach(([k, v]) => { if (!(k in NOTES)) NOTES[k] = v; });
+  // objetivo de recorte compartido: gana el cambio más nuevo
+  const ob = j.objetivo;
+  if (ob && ob.base && (!state.obj.ts || String(ob.ts || '') > String(state.obj.ts))){ state.obj.base = ob.base; if (ob.pct != null) state.obj.pct = ob.pct; state.obj.ts = ob.ts || null; persist(); }
   ls.set(LSV, SAVED_VERS); ls.set(LSV + '|borradas', VER_GONE); ls.set(LSN, NOTES);
   return true;
 }
@@ -4537,7 +4540,7 @@ async function writeSharedVers(gesture){
     if (perm !== 'granted'){ VSH.pend = true; renderVerShare(); return; }
     try{ const h0 = await dir.getFileHandle(VFILE); mergeVers(JSON.parse(await (await h0.getFile()).text())); }catch(e){}
     const h = await dir.getFileHandle(VFILE, { create: true }), w = await h.createWritable();
-    await w.write(JSON.stringify({ app: 'motor-capex', actualizado: new Date().toISOString(), versiones: SAVED_VERS, borradas: VER_GONE, justificaciones: NOTES }, null, 1)); await w.close();
+    await w.write(JSON.stringify({ app: 'motor-capex', actualizado: new Date().toISOString(), versiones: SAVED_VERS, borradas: VER_GONE, justificaciones: NOTES, objetivo: state.obj.base ? { base: state.obj.base, pct: state.obj.pct, ts: state.obj.ts || null } : null }, null, 1)); await w.close();
     VSH.st = 'shared'; VSH.when = new Date(); VSH.pend = false;
   }catch(e){ console.error(e); VSH.pend = true; }
   renderVerShare();
@@ -4732,8 +4735,11 @@ function renderObj(){
   $('#objBase').innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.id)}"${b && b.id === v.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : '<option value="">(no hay versiones)</option>';
 }
 $('#objOn').onchange = e => { state.obj.on = e.target.checked; if (state.obj.on && !state.obj.base && objBase()) state.obj.base = objBase().id; persist(); renderObj(); renderSlide(); };
-$('#objPct').oninput = e => { const v = +e.target.value; if (!isFinite(v)) return; state.obj.pct = Math.max(0, Math.min(100, v)); persist(); renderSlide(); };
-$('#objBase').onchange = e => { state.obj.base = e.target.value; persist(); renderSlide(); };
+// versión base y % del objetivo se comparten en "Aurea - versiones.json": quien conecte la carpeta ve el mismo recorte
+let OBJ_T = null;
+const objShare = () => { state.obj.ts = new Date().toISOString(); persist(); clearTimeout(OBJ_T); OBJ_T = setTimeout(() => writeSharedVers(false), 1500); };
+$('#objPct').oninput = e => { const v = +e.target.value; if (!isFinite(v)) return; state.obj.pct = Math.max(0, Math.min(100, v)); objShare(); renderSlide(); };
+$('#objBase').onchange = e => { state.obj.base = e.target.value; objShare(); renderSlide(); };
 $('#objExp').onchange = e => { state.obj.exp = e.target.checked; persist(); };
 
 function renderVer(){
@@ -6450,7 +6456,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="14/12/2026 11:50";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="15/12/2026 12:23";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
