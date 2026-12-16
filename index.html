@@ -807,7 +807,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 16/12/2026 09:19</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 16/12/2026 16:41</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -831,7 +831,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 16/12/2026 09:19</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 16/12/2026 16:41</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -981,13 +981,17 @@ html.presenting .tc-add{display:none}
     { id:'TC', label:'TOTAL CAPEX', type:'sum', of:['SUB','CFNC'], style:'total' },
     { id:'TFM', label:'TFM', type:'leafTop', key:'TFM' },
     { id:'TCT', label:'TOTAL CAPEX C/ TFM', type:'sum', of:['TC','TFM'], style:'total' },
-    { id:'OPL', label:'Otros proyectos de logística', type:'group', children:['Farmacia Rio negro','Otros proyectos de logística'], style:'masterplan', sumInto:false, keep:true },
+    { id:'OPL', label:'Otros proyectos de logística', type:'group', children:['Farmacia Rio negro','Farmacia Neuquén','Otros proyectos de logística'], style:'masterplan', sumInto:false, keep:true },
     { id:'TOT', label:'TOTAL CAPEX', type:'sum', of:['TCT','OPL'], style:'grand' }
   ];
 
   // nombres alternativos de una categoría particular (en PPTO27 o en la hoja del cuadro 2026)
   const ALIAS = { 'farmacia rio negro': ['farmacia rio negro y neuquen', 'farmacias rio negro y neuquen', 'farmacias rio negro', 'farmacia rio negro y neuquén', 'farmacias del pueblo', 'farmacia del pueblo', 'rio negro y neuquen', 'rio negro'] };
   const keysOf = k => [norm(k)].concat((ALIAS[norm(k)] || []).map(norm));
+  // líneas que se arman por número de SL (además de por categoría particular): el SL sale de la línea donde estaría por categoría
+  const SL_LINE = { '99027': 'Farmacia Neuquén' };
+  const slLineOf = sl => SL_LINE[String(sl == null ? '' : sl).trim().replace(/\.0+$/, '')] || null;
+  const lineMatch = (key, r) => { const f = slLineOf(r.sl); if (f) return norm(f) === norm(key); return keysOf(key).includes(norm(r.part)); };
   /* ---------- Columnas ---------- */
   // src: 'snap' = valor congelado del cuadro 2026 · 'calc' = calculado desde PPTO27 · 'var' = variación
   const COLS = [
@@ -1380,6 +1384,8 @@ html.presenting .tc-add{display:none}
           if (pr0) cands.push({ g: pr0.gral, p: pr0.part, src: 'PPTO27' });
           if (b.g || b.p) cands.push({ g: b.g, p: b.p, src: '05' });
           let ln = null, src = null; for (const c of cands){ ln = lineOf(c.g, c.p); if (ln){ src = c.src; break; } }
+          const fx = slLineOf(k);
+          if (fx){ const nd = STRUCTURE.find(n => n.children && n.children.some(ch => norm(ch) === norm(fx))); if (nd){ ln = { key: (nd.id === 'OPL' ? 'opl|' : '') + norm(fx), gkey: norm(nd.label), label: nd.label + ' · ' + fx }; src = 'SL'; } }
           const t = norm(a ? a.cl : pr0 ? pr0.tipo : b.t), e = norm(a ? a.es : pr0 ? pr0.estado : '');
           const cls = /on ?going/.test(t) ? 'O' : estProy(e) === 'nuevo' ? 'F' : 'P';
           const v = { k, sl: b.sl != null ? b.sl : (f.sl != null ? f.sl : (pr0 ? pr0.sl : k)), nom: b.nom || f.nom || (pr0 ? pr0.nom : ''), p26: b.p26 || 0, r25: b.r25 || 0, a93: f.fc || 0, a102: f.f102 || 0, cls, src, line: ln ? ln.label : null,
@@ -1414,7 +1420,7 @@ html.presenting .tc-add{display:none}
     const leafCalc = (key, filterOPL) => {
       const o = { P27O: 0, P27P: 0, P27F: 0, RACU: 0, ALL: 0, n: 0, sls: [] };
       ds.rows.forEach(r => {
-        if (!keysOf(key).includes(norm(r.part))) return;
+        if (!lineMatch(key, r)) return;
         o.RACU += r.real26 / U; o.ALL += r.p27 / U; o.n++;
         o.sls.push(r);
         if (isOn(r.tipo)) o.P27O += r.p27 / U;
@@ -6468,7 +6474,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="16/12/2026 09:19";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="16/12/2026 16:41";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
