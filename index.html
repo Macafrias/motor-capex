@@ -807,7 +807,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 16/12/2026 16:41</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 17/12/2026 11:11</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -831,7 +831,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 16/12/2026 16:41</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 17/12/2026 11:11</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -2700,6 +2700,7 @@ const ItOg = {
 /* ============ CUADRO 03 · IT Proyectos ============ */
 const PR_PAGES = [
   { kind: 'resumen', label: 'Resumen' },
+  { kind: 'og', label: 'Proyectos on going' },
   { kind: 'ok', label: 'En curso · alcanza lo aprobado' },
   { kind: 'extra', label: 'En curso · aprobación extra' },
   { kind: 'mand', label: 'Mandatorios' },
@@ -2720,6 +2721,7 @@ const ItPr = {
     const k = this.kind(page);
     const V = {
       resumen: { completo: { label: 'PPTO 2027', cols: ['SL','P26','FC','P27','PCT','EXC'] }, aprob: { label: 'Con aprobación', cols: ['SL','APR','CONS','FCR','P27','EXC'] } },
+      og: { completo: { label: 'Con 2026', cols: ['SL','P26','FC','P27','PCT'] }, real: { label: 'Composición 2026', cols: ['SL','P26','REAL','FCR','FC','P27','PCT'] }, aprob: { label: 'Con aprobación', cols: ['SL','APR','CONS','SALD','P27','SAL27'] }, resp: { label: 'Con responsable', cols: ['SL','RESP','P27','PCT'] } },
       ok: { completo: { label: 'Aprobación del proyecto', cols: ['SL','APR','C25','C26','FCR','SALD','P27','SAL27'] }, corto: { label: 'Resumida', cols: ['SL','APR','CONS','SALD','P27','SAL27'] }, ref: { label: 'Con 2026', cols: ['SL','P26','FC','P27','APR','SAL27'] }, resp: { label: 'Con responsable', cols: ['SL','RESP','APR','SALD','P27','SAL27'] } },
       extra: { completo: { label: 'Aprobación del proyecto', cols: ['SL','APR','C25','C26','FCR','SALD','P27','EXC'] }, corto: { label: 'Resumida', cols: ['SL','APR','CONS','SALD','P27','EXC'] }, ref: { label: 'Con 2026', cols: ['SL','P26','FC','P27','APR','EXC'] }, resp: { label: 'Con responsable', cols: ['SL','RESP','APR','P27','EXC'] } },
       mand: { completo: { label: 'Detalle', cols: ['SL','P26','FC','P27','VENT'] }, cons: { label: 'Con consumido', cols: ['SL','CONS','FCR','P27','VENT'] }, resp: { label: 'Con responsable', cols: ['SL','RESP','P27','VENT'] } },
@@ -2825,7 +2827,7 @@ const ItPr = {
     const cells = (v, sl, it) => { const out = {}; cols.forEach(c => out[c.k] = this.fmtCell(c, v, sl, it)); return out; };
     const nP = L => L.length + (L.length === 1 ? ' proyecto' : ' proyectos'), nS = L => L.reduce((a, g) => a + g.items.length, 0) + ' SL';
     const RES = [['ok', 'En curso · alcanza lo aprobado'], ['extra', 'En curso · requieren aprobación extra'], ['mand', 'Mandatorios'], ['fin', 'Finalizados'], ['nuevo', 'Proyectos nuevos (futuros)']];
-    this._tot = G.reduce((a, g) => a + g.v.P27, 0);
+    this._tot = (k === 'og' ? G.filter(g => g.res !== 'nuevo') : G).reduce((a, g) => a + g.v.P27, 0);
     let tot, kpis, title, sub, note;
     if (k === 'resumen'){
       const og = G.filter(g => g.res !== 'nuevo'), nu = G.filter(g => g.res === 'nuevo');
@@ -2852,7 +2854,7 @@ const ItPr = {
       note = 'Proyecto = Jerarquización de exposición presupuestaria; estado del proyecto según PPTO27. En curso: si aprobado − consumido real (≤2025 + 2026) − ' + fcrLbl(false) + ' no alcanza para el PPTO 2027, la diferencia es el extra a aprobar.';
     } else {
       const want = k === 'ok' ? 'ok' : k === 'extra' ? 'extra' : k;
-      const L = G.filter(g => g.res === want && !(o.hideEmpty && (k === 'nuevo' ? Math.abs(g.v.P27) < 0.005 : g.empty)))
+      const L = G.filter(g => (want === 'og' ? g.res !== 'nuevo' : g.res === want) && !(o.hideEmpty && (k === 'nuevo' ? Math.abs(g.v.P27) < 0.005 : g.empty)))
         .sort((a, b) => (k === 'extra' ? b.v.EXC - a.v.EXC : k === 'fin' ? b.v.APR - a.v.APR : b.v.P27 - a.v.P27));
       L.forEach(g => {
         const its = g.items.slice().sort((a, b) => b.v.P27 - a.v.P27);
@@ -2863,18 +2865,19 @@ const ItPr = {
         if (open) its.forEach(x => rows.push({ label: x.r.nom || String(x.r.sl), sub: String(x.r.part || '').replace(/^IT - /i, '') + (x.cat === 'nuevo' && Math.abs(x.v.P27) < 0.005 && g.est !== 'nuevo' ? ' · no ejecutado (sin PPTO 2027)' : x.cat !== g.est ? ' · ' + ({ curso: 'en curso', mand: 'mandatorio', nuevo: 'nuevo', fin: 'finalizado' })[x.cat] : ''), style: 'sl', cells: cells(x.v, String(x.r.sl), x), drill: { title: x.r.nom, sls: [x.r] } }));
       });
       tot = this.sumG(L);
-      const lab = Object.fromEntries(RES)[want];
+      const lab = want === 'og' ? 'Proyectos on going' : Object.fromEntries(RES)[want];
       if (L.length) rows.push({ spacer: true }, { label: 'Total ' + lab.toLowerCase().replace(/^en curso · /, 'en curso · '), sub: nP(L) + ' · ' + nS(L), style: 'total', cells: cells(tot, nS(L)), drill: { title: lab, sls: L.flatMap(g => g.items.map(x => x.r)) } });
       title = 'IT Proyectos · ' + lab;
-      sub = { ok: 'Proyectos aprobados en ejecución cuyo saldo alcanza para el PPTO 2027', extra: 'Proyectos en curso cuyo PPTO 2027 supera el saldo aprobado: el excedente pasa a aprobación', mand: 'Proyectos on going que no pasan por el circuito de aprobación', nuevo: 'Proyectos 100% nuevos: se presentan a aprobar', fin: 'Proyectos cerrados' }[want];
+      sub = { og: 'Todos los proyectos on going: en curso, mandatorios y finalizados', ok: 'Proyectos aprobados en ejecución cuyo saldo alcanza para el PPTO 2027', extra: 'Proyectos en curso cuyo PPTO 2027 supera el saldo aprobado: el excedente pasa a aprobación', mand: 'Proyectos on going que no pasan por el circuito de aprobación', nuevo: 'Proyectos 100% nuevos: se presentan a aprobar', fin: 'Proyectos cerrados' }[want];
       kpis = {
+        og: [{ k: 'PPTO 2027 · proyectos on going', v: '$' + fAmt(tot.P27).t + unitShort(), d: nP(L) + ' · aterrizaje 9+3 $' + fAmt(tot.FC).t + unitShort(), plain: true, hero: true, tone: 'ppto' }],
         ok: [{ k: 'PPTO 2027', v: '$' + fAmt(tot.P27).t + unitShort(), d: 'saldo disponible $' + fAmt(tot.SALD).t + unitShort(), plain: true, hero: true, tone: 'ppto' }, { k: 'Saldo luego de 2027', tone: 'var', plain: true, v: '$' + fAmt(tot.SAL27).t + unitShort(), d: nP(L) }],
         extra: [{ k: 'Extra a aprobar', v: '$' + fAmt(tot.EXC).t + unitShort(), d: nP(L) + ' · PPTO 2027 $' + fAmt(tot.P27).t + unitShort(), plain: true, hero: true, tone: 'ater' }],
         mand: [{ k: 'PPTO 2027 · mandatorios', v: '$' + fAmt(tot.P27).t + unitShort(), d: nP(L), plain: true, hero: true, tone: 'ppto' }],
         nuevo: [{ k: 'PPTO 2027 a aprobar', v: '$' + fAmt(tot.P27).t + unitShort(), d: nP(L) + ' nuevos', plain: true, hero: true, tone: 'ppto' }],
         fin: [{ k: 'Aprobado total', v: '$' + fAmt(tot.APR).t + unitShort(), d: 'consumido ' + (tot.APR ? nf(0).format(tot.CONS / tot.APR * 100) + '%' : '–'), plain: true, hero: true, tone: 'var' }]
       }[want];
-      note = { ok: 'Saldo disponible = aprobado total − consumido real (≤2025 + 2026) − ' + fcrLbl() + ', todo desde 08_PROYECTOS y sumado por proyecto. Saldo luego de 2027 = saldo disponible − PPTO 2027.',
+      note = { og: 'Proyectos on going = estado EN CURSO, MANDATORIO o FINALIZADO en PPTO27, sin separar por aprobación. Proyecto = Jerarquización de exposición presupuestaria; % del total sobre el PPTO 2027 on going. Cruza con el subtotal on going del Resumen.', ok: 'Saldo disponible = aprobado total − consumido real (≤2025 + 2026) − ' + fcrLbl() + ', todo desde 08_PROYECTOS y sumado por proyecto. Saldo luego de 2027 = saldo disponible − PPTO 2027.',
         extra: 'Extra a aprobar = PPTO 2027 − saldo disponible del proyecto (aprobado − consumido real − ' + fcrLbl(false) + '). Se calcula por proyecto: todos sus SL suman.',
         mand: 'Proyectos con estado MANDATORIO en PPTO27: forman parte de los proyectos on going pero no requieren aprobación.',
         nuevo: 'Proyectos con estado NUEVO en PPTO27 (proyectos futuros). Ventana 2027 según 08_PROYECTOS.',
@@ -6474,7 +6477,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="16/12/2026 16:41";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="17/12/2026 11:11";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
