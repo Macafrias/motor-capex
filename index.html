@@ -807,7 +807,7 @@ html.presenting .tc-add{display:none}
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2.5" y="11" width="3.2" height="6" rx=".6" fill="#3DB8B3"/><rect x="8.4" y="7" width="3.2" height="10" rx=".6" fill="#FFFFFF"/><rect x="14.3" y="3" width="3.2" height="14" rx=".6" fill="#D99A17"/></svg></div>
-    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 17/12/2026 11:11</b></small></div>
+    <div><h1>Áurea <span class="h1tag">CAPEX</span></h1><small id="hSub">Cuadros de presentación que se recalculan con el Excel del presupuesto · <b style="font-weight:600">versión 17/12/2026 11:33</b></small></div>
   </div>
   <div class="src">
     <span class="chip" id="srcChip"><span class="dot"></span><span id="srcTxt">Ejemplo · datos ficticios</span></span>
@@ -831,7 +831,7 @@ html.presenting .tc-add{display:none}
       <div class="folder" id="folder"></div>
       <div class="files" id="files"></div>
       <dl class="meta" id="meta"></dl>
-      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 17/12/2026 11:11</p>
+      <p class="empty" id="ver" style="font-size:11px;margin:10px 0 0;padding:0">Versión del motor: 17/12/2026 11:33</p>
     </section>
     <section class="panel" id="pChecks">
       <h2 class="ph">Controles</h2>
@@ -990,6 +990,7 @@ html.presenting .tc-add{display:none}
   const keysOf = k => [norm(k)].concat((ALIAS[norm(k)] || []).map(norm));
   // líneas que se arman por número de SL (además de por categoría particular): el SL sale de la línea donde estaría por categoría
   const SL_LINE = { '99027': 'Farmacia Neuquén' };
+  const SL_PPTO27_FIRST = new Set(['9200325']); // 2026 por SL: se clasifican según PPTO27 y no según la 03_SL
   const slLineOf = sl => SL_LINE[String(sl == null ? '' : sl).trim().replace(/\.0+$/, '')] || null;
   const lineMatch = (key, r) => { const f = slLineOf(r.sl); if (f) return norm(f) === norm(key); return keysOf(key).includes(norm(r.part)); };
   /* ---------- Columnas ---------- */
@@ -1380,6 +1381,8 @@ html.presenting .tc-add{display:none}
           // BAJAS: no van en el cuadro (se muestran aparte en el control)
           if (isBaja(k, b.nom || f.nom)){ sl26Bajas.push({ sl: b.sl != null ? b.sl : k, nom: b.nom || f.nom || '', p26: b.p26 || 0, a93: f.fc || 0 }); return; }
           const cands = [];
+          // SL que van en la línea donde están en PPTO27 (aunque la 03_SL diga otra cosa)
+          if (pr0 && SL_PPTO27_FIRST.has(k)) cands.push({ g: pr0.gral, p: pr0.part, src: 'PPTO27' });
           if (a) cands.push({ g: a.e, p: crec(a.e) && (!a.f || norm(a.f) === norm(a.e)) ? a.fmt : a.f, src: '03_SL' });
           if (pr0) cands.push({ g: pr0.gral, p: pr0.part, src: 'PPTO27' });
           if (b.g || b.p) cands.push({ g: b.g, p: b.p, src: '05' });
@@ -6477,7 +6480,7 @@ new MutationObserver(updAllTxt).observe($('#slides'), { childList: true });
 
 <!--UPD--><div id="updbar" hidden style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1d2a4a;color:#fff;border:1px solid #7c8cff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center">
 <span>Hay una versión nueva del motor</span><button type="button" id="updbtn" style="background:#7c8cff;color:#0b1020;border:0;border-radius:8px;padding:6px 12px;font:700 12px system-ui,sans-serif;cursor:pointer">Actualizar</button></div>
-<script>(function(){var CUR="17/12/2026 11:11";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
+<script>(function(){var CUR="17/12/2026 11:33";function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v&&j.v!==CUR){var b=document.getElementById('updbar');b.hidden=false;b.style.display='flex';}}).catch(function(){});}
 document.getElementById('updbtn').onclick=function(){location.replace(location.pathname+'?v='+Date.now());};
 chk();setInterval(chk,5*60*1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script><!--/UPD-->
 </body></html>
